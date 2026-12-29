@@ -1,4 +1,4 @@
-# Fundkiste – Spec (Fassung 0.1, 29.12.2026)
+# Fundkiste – Spec (Fassung 0.2, 29.12.2026)
 
 **Ziel:** Bei einem Besuch Fotos, Briefe, Urkunden und Gegenstände aufnehmen und dabei reden. Fotos und Ton sind pro Fund eine feste Einheit und gehen am Ende als Paket per AirDrop an den Mac.
 
@@ -11,6 +11,12 @@
 - Zwei Kamerawege: Foto in der App (Ton läuft weiter) und „Beste Qualität“ (iPhone-Kamera, Ton pausiert solange).
 - Funde ansehen, ergänzen, benennen, als „Noch klären“ markieren, löschen.
 - Besuch senden: ZIP mit einem Ordner pro Fund (Fotos, Ton, fund.json). Große Besuche in mehreren Paketen.
+- Warnen, wenn 15 Sekunden lang kaum etwas zu hören ist. Mikrofon umschaltbar: normal oder verstärkt (zum Ausprobieren).
+- Letztes Foto klein neben dem Auslöser, antippen vergrößert, von dort löschbar.
+- „Rückseite“: gilt für das nächste Foto, danach wieder aus. Nachträglich änderbar.
+- Art des Funds mit einem Tipp, freiwillig: Foto, Brief, Urkunde, Gegenstand.
+- Beim Öffnen daran erinnern, wenn Besuche nur auf dem iPhone liegen.
+- Aussehen: alter Karteikasten (Wunsch des Nutzers, statt des Designs der Schul-Apps). Ruhig, keine Töne.
 - Nach dem ersten Öffnen ohne Internet nutzbar.
 
 **Darf nie passieren**
@@ -26,6 +32,8 @@
 - Foto und Ton liegen schon vor „Fertig“ im Speicher.
 - Bricht der Ton ab, beginnt eine neue Aufnahme im selben Fund.
 - Foto aus „Beste Qualität“ wird unverändert gespeichert, danach läuft der Ton wieder.
+- Die Warnung kommt bei leisem Ton und verschwindet, sobald jemand spricht.
+- Rückseite und Art stehen in `fund.json`, die Rückseite nennt ihre Vorderseite.
 - Das Paket lässt sich fehlerfrei entpacken, jeder Fund hat seinen Ordner.
 - Löschen fragt nach, bei nicht gesendeten Besuchen mit eigener Warnung.
 - Ist der Speicher voll, erscheint eine deutliche Meldung.

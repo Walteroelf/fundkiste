@@ -34,11 +34,26 @@
   });
   await test('Zwei Fotos, Ton läuft als eine Aufnahme durch, alles schon vor „Fertig“ gespeichert', async () => {
     await tippe('#ausloeser'); await bis(async () => (await alle('fotos')).length === 1, 'Foto 1');
+    await bis(() => sicht('#letztes') && $('#letztes img').naturalWidth > 0, 'kleines Bild'); passt('Aufnahme mit Bild');
+    await tippe('#rueckseite'); ok($('#rueckseite').getAttribute('aria-pressed') === 'true', 'Rückseite nicht an');
     await tippe('#ausloeser'); await bis(async () => (await alle('fotos')).length === 2, 'Foto 2');
+    const rs = (await alle('fotos')).sort((a, b) => a.zeit - b.zeit).map(x => !!x.rueckseite); ok(!rs[0] && rs[1], 'Rückseite falsch: ' + rs); await bis(() => $('#rueckseite').getAttribute('aria-pressed') === 'false', 'Rückseite bleibt an');
     const ton = await bis(async () => { const t = await alle('ton'); return t.length > 1 && t; }, 'Ton im Speicher');
     ok(new Set(ton.map(t => t.aufnahme)).size === 1, 'Ton zerfiel in mehrere Aufnahmen'); ok(ton.every(t => t.blob.size > 0), 'leere Tonstücke');
     const f = await alle('fotos'); ok(f.every(x => x.blob.size > 1000 && x.breite > 0 && x.weg === 'foto'), JSON.stringify(f.map(x => [x.blob.size, x.breite, x.weg])));
     ok($('#zahlFotos').textContent.includes('2'), 'Zähler: ' + $('#zahlFotos').textContent);
+  });
+  await test('Letztes Foto groß ansehen, Ton läuft weiter', async () => {
+    const r = FK.strom(); await tippe('#letztes'); await bis(() => $('#lupe').open && $('#lupe img').naturalWidth > 0, 'große Ansicht'); passt('Lupe'); await tippe('#lupeZu'); ok(!$('#lupe').open && FK.strom() === r && $('#lage').dataset.lage === 'laeuft', 'Ton gestört');
+  });
+  await test('Art des Funds mit einem Tipp, zweiter Tipp nimmt sie zurück', async () => {
+    const art = async () => (await alle('funde'))[0].art || ''; await tippe('#arten [data-art=Urkunde]'); await bis(async () => await art() === 'Urkunde', 'Urkunde');
+    await tippe('#arten [data-art=Urkunde]'); await bis(async () => await art() === '', 'zurückgenommen'); await tippe('#arten [data-art=Brief]'); await bis(async () => await art() === 'Brief', 'Brief');
+  });
+  await test('Leiser Ton: Warnung kommt und geht', async () => {
+    ok(FK.zuLeise([-80, -75, -70], 3) && !FK.zuLeise([-80, -48, -70], 3) && !FK.zuLeise([-80, -80], 3), 'Regel falsch');
+    const alt = FK.pegelDb, n = FK.LEISE_NACH; try { FK.LEISE_NACH = 5; FK.pegelDb = () => -80; await bis(() => sicht('#leise'), 'Warnung'); passt('Leise'); FK.pegelDb = () => -48; await bis(() => !sicht('#leise'), 'Warnung weg'); } finally { FK.pegelDb = alt; FK.LEISE_NACH = n; }
+    ok(Number.isFinite(FK.pegelDb()), 'Pegel wird nicht gemessen');
   });
   await test('Ton bricht ab: ehrliche Anzeige, dann neue Aufnahme im selben Fund', async () => {
     FK.strom().getAudioTracks()[0].stop(); await FK.nachsehen(); await bis(() => $('#lage').dataset.lage === 'laeuft', 'läuft wieder');
@@ -88,6 +103,12 @@
   await test('Paket packen (Inhalt prüft Python)', async () => {
     await tippe('#senden'); const p = await bis(() => FK.fertigePakete && FK.fertigePakete.length && FK.fertigePakete, 'Paket'); passt('Senden'); ok(p.length === 1, 'Anzahl');
     ok(sicht('#paketListe button'), 'kein Sendeknopf'); await fetch('/zip?' + n, { method: 'POST', body: p[0] }); await tippe('#sendenZurueck');
+  });
+  await test('Start erinnert an nicht gesendete Besuche, Mikrofon umschaltbar', async () => {
+    await tippe('#besuchZurueck'); await bis(() => sicht('#erinnerung'), 'Erinnerung'); passt('Start mit Besuch');
+    await tippe('#mikrofon'); ok(FK.verstaerkt() === true, 'nicht verstärkt'); await tippe('.besuchKarte'); await tippe('#nurErzaehlen'); await bis(() => $('#lage').dataset.lage === 'laeuft', 'Aufnahme');
+    ok(FK.strom().getAudioTracks()[0].getSettings().echoCancellation === true, 'Einstellung kommt nicht an'); await warte(300); await tippe('#fertig'); await bis(() => $$('#fundListe .fund').length === 3, 'dritter Fund');
+    await tippe('#besuchZurueck'); await tippe('#mikrofon'); ok(FK.verstaerkt() === false, 'nicht zurück'); await tippe('.besuchKarte'); await bis(() => sicht('#besuchLoeschen'), 'Besuch');
   });
   await test('Löschen fragt nach und warnt bei nicht gesendetem Besuch', async () => {
     await tippe('#besuchLoeschen'); await bis(() => $('#frage').open, 'Frage'); ok(/noch nicht gesendet/i.test($('#frage').textContent), $('#frage').textContent); passt('Frage'); $('#frageNein').click(); await warte(200);

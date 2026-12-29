@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests der Fundkiste: startet die App in Chrome (ohne Fenster, mit Kamera-Attrappe) in mehreren iPhone-Größen."""
-import functools, http.server, io, json, os, queue, shutil, subprocess, sys, tempfile, threading, time, zipfile
+import concurrent.futures, functools, http.server, io, json, os, queue, shutil, subprocess, sys, tempfile, threading, time, zipfile
 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -40,6 +40,7 @@ def paket(n):
         if 'Brief' not in f1: return 'Name des Funds fehlt im Ordner: ' + f1
         j = json.loads(z.read(next(x for x in namen if f1 in x and x.endswith('fund.json'))))
         if len(j['fotos']) != 3 or len(j['ton']) < 3 or not j['noch_klaeren']: return 'fund.json unvollständig: ' + json.dumps(j)
+        if j['art'] != 'Brief' or j['fotos'][1]['rueckseite_von'] != j['fotos'][0]['datei'] or j['fotos'][0]['rueckseite_von'] or 'Rueckseite' not in j['fotos'][1]['datei'] or j['ton'][0]['mikrofon'] != 'normal': return 'Art, Rückseite oder Mikrofon fehlt: ' + json.dumps(j)
         for e in j['fotos'] + j['ton']:
             if not any(x.endswith(f1 + '/' + e['datei']) for x in namen): return 'fehlt: ' + e['datei']
         if not all(e.get('sekunde_im_ton') is not None and e.get('waehrend_ton') for e in j['fotos'][:2]): return 'Zeitbezug Foto zu Ton fehlt'
@@ -68,9 +69,11 @@ def offline():
 
 if __name__ == '__main__':
     rot = anzahl = 0
-    f = offline(); anzahl += 1; rot += bool(f); print(('  ROT   ' if f else '  grün  ') + 'Startet ohne Internet' + (f'\n          {f}' if f else ''))
+    # Alle Läufe gleichzeitig, jeder mit eigenem Chrome-Profil
+    with concurrent.futures.ThreadPoolExecutor() as pool: off = pool.submit(offline); laeufe = list(pool.map(lauf, range(len(GROESSEN)))); f = off.result()
+    anzahl += 1; rot += bool(f); print(('  ROT   ' if f else '  grün  ') + 'Startet ohne Internet' + (f'\n          {f}' if f else ''))
     for i, (name, b, h) in enumerate(GROESSEN):
         print(f'\n{name} ({b} x {h})')
-        for t, f in lauf(i):
+        for t, f in laeufe[i]:
             anzahl += 1; rot += bool(f); print(('  ROT   ' if f else '  grün  ') + t + (f'\n          {f}' if f else ''))
     print(f'\n{anzahl} Tests, {rot} rot'); sys.exit(1 if rot else 0)
