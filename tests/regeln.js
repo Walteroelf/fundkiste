@@ -1,0 +1,89 @@
+'use strict';
+/* Bedient die App wie ein Mensch: antippen, warten, nachsehen. Kamera und Mikrofon sind Attrappen von Chrome. */
+(async () => {
+  const erg = [], $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const warte = ms => new Promise(r => setTimeout(r, ms));
+  const bis = async (f, was, ms = 9000) => { const t = Date.now(); for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('wartet vergeblich: ' + was); await warte(60); } };
+  const test = async (n, f) => { try { await f(); erg.push([n, '']); } catch (e) { erg.push([n, String(e.message || e)]); } };
+  const ok = (b, m) => { if (!b) throw Error(m); };
+  const sicht = s => { const e = $(s); return e && e.offsetParent !== null; };
+  const tippe = async s => { await bis(() => sicht(s) && !$(s).disabled, s); $(s).click(); };
+  const alle = store => new Promise((res, rej) => { const o = indexedDB.open('fundkiste'); o.onerror = () => rej(o.error);
+    o.onsuccess = () => { const r = o.result.transaction(store).objectStore(store).getAll(); r.onsuccess = () => { o.result.close(); res(r.result); }; r.onerror = () => rej(r.error); }; });
+  const passt = wo => { const b = document.documentElement;
+    ok(b.scrollWidth <= innerWidth, wo + ': ragt seitlich heraus');
+    for (const e of $$('button, label.knopf, input[type=text]')) { if (!e.offsetParent) continue; const r = e.getBoundingClientRect();
+      ok(r.height >= 47.5 && r.width >= 47.5, `${wo}: „${e.textContent.trim() || e.id}“ nur ${Math.round(r.width)} x ${Math.round(r.height)}`);
+      ok(r.left >= 0 && r.right <= innerWidth + .5, `${wo}: „${e.textContent.trim() || e.id}“ abgeschnitten`); } };
+  const n = +location.search.slice(1);
+
+  await test('Verbindung nach außen ist verboten', async () => {
+    const c = $('meta[http-equiv="Content-Security-Policy"]').content;
+    ok(/default-src 'self'/.test(c) && /connect-src 'self'/.test(c) && !/https?:|\*/.test(c), c);
+    let zu = false; try { await fetch('http://localhost:9/'); } catch { zu = true; } ok(zu, 'fremde Adresse erreichbar');
+  });
+  await test('Besuch anlegen, Name bleibt Text', async () => {
+    passt('Start'); await tippe('#neuerBesuch'); await bis(() => sicht('#besuchName'), 'Eingabe'); passt('Neuer Besuch');
+    $('#besuchName').value = '<img src=x onerror=window.BOESE=1> Küche/Süd'; await tippe('#besuchAnlegen');
+    await bis(() => sicht('#neuerFund'), 'Besuch'); await warte(200);
+    ok(!window.BOESE && !$('#besuch img[src="x"]'), 'Eingabe wurde ausgeführt'); ok($('#besuchTitel').textContent.includes('<img'), 'Name fehlt'); passt('Besuch leer');
+  });
+  await test('Neuer Fund: Ton läuft sofort, Kamera ist offen', async () => {
+    await tippe('#neuerFund'); await bis(() => $('#lage').dataset.lage === 'laeuft', 'Aufnahme'); await bis(() => $('#bild').videoWidth > 0, 'Kamerabild'); await warte(300); passt('Aufnahme');
+    const a = $('#ausloeser').getBoundingClientRect(); ok(a.bottom <= innerHeight && a.top > 0, 'Auslöser nicht sichtbar'); const f = $('#fertig').getBoundingClientRect(); ok(f.bottom <= innerHeight, 'Fertig nicht sichtbar');
+  });
+  await test('Zwei Fotos, Ton läuft als eine Aufnahme durch, alles schon vor „Fertig“ gespeichert', async () => {
+    await tippe('#ausloeser'); await bis(async () => (await alle('fotos')).length === 1, 'Foto 1');
+    await tippe('#ausloeser'); await bis(async () => (await alle('fotos')).length === 2, 'Foto 2');
+    const ton = await bis(async () => { const t = await alle('ton'); return t.length > 1 && t; }, 'Ton im Speicher');
+    ok(new Set(ton.map(t => t.aufnahme)).size === 1, 'Ton zerfiel in mehrere Aufnahmen'); ok(ton.every(t => t.blob.size > 0), 'leere Tonstücke');
+    const f = await alle('fotos'); ok(f.every(x => x.blob.size > 1000 && x.breite > 0 && x.weg === 'foto'), JSON.stringify(f.map(x => [x.blob.size, x.breite, x.weg])));
+    ok($('#zahlFotos').textContent.includes('2'), 'Zähler: ' + $('#zahlFotos').textContent);
+  });
+  await test('Ton bricht ab: ehrliche Anzeige, dann neue Aufnahme im selben Fund', async () => {
+    FK.strom().getAudioTracks()[0].stop(); await FK.nachsehen(); await bis(() => $('#lage').dataset.lage === 'laeuft', 'läuft wieder');
+    await bis(async () => new Set((await alle('ton')).map(t => t.aufnahme)).size === 2, 'zweite Aufnahme'); ok((await alle('funde')).length === 1, 'neuer Fund statt demselben');
+  });
+  await test('„Beste Qualität“: Foto unverändert, danach läuft der Ton wieder', async () => {
+    const d = new Uint8Array(await (await fetch('icons/icon-180.png')).arrayBuffer());
+    const vorher = new Set((await alle('ton')).map(t => t.aufnahme)).size;
+    await FK.besteQualitaetStart(); ok($('#lage').dataset.lage !== 'laeuft', 'zeigt „läuft“, obwohl der Ton steht');
+    const dt = new DataTransfer(); dt.items.add(new File([d], 'IMG_1.png', { type: 'image/png' })); $('#besteDatei').files = dt.files; $('#besteDatei').dispatchEvent(new Event('change'));
+    const f = await bis(async () => (await alle('fotos')).find(x => x.weg === 'iphone'), 'Foto'); const b = new Uint8Array(await f.blob.arrayBuffer());
+    ok(b.length === d.length && b.every((x, i) => x === d[i]), 'Foto verändert'); ok(f.breite === 180, 'Größe falsch');
+    await bis(() => $('#lage').dataset.lage === 'laeuft', 'Ton wieder an'); await bis(async () => new Set((await alle('ton')).map(t => t.aufnahme)).size > vorher, 'neue Aufnahme');
+  });
+  await test('Speicher voll: deutliche Meldung', async () => {
+    const alt = FK.S.put; FK.S.put = async () => { throw new DOMException('voll', 'QuotaExceededError'); };
+    try { await tippe('#ausloeser'); await bis(() => sicht('#meldung') && /nicht gespeichert/i.test($('#meldung').textContent), 'Meldung'); } finally { FK.S.put = alt; }
+  });
+  await test('Fertig: Fund steht in der Liste, Kamera und Mikrofon sind aus', async () => {
+    const s = FK.strom(); await tippe('#fertig'); await bis(() => $$('#fundListe .fund').length === 1, 'Liste');
+    ok(s.getTracks().every(t => t.readyState === 'ended'), 'Gerät noch an'); ok(/3 Fotos/.test($('#fundListe').textContent), $('#fundListe').textContent); passt('Besuch');
+  });
+  await test('Fund benennen, „Noch klären“, Ton abspielbar', async () => {
+    $('#fundListe .fund').click(); await bis(() => sicht('#fundName'), 'Fund'); await bis(() => $$('#fundFotos img').length === 3 && $$('#fundTon audio').length >= 3, 'Fotos und Ton');
+    $('#fundName').value = 'Brief: 1944 / Feldpost'; $('#fundName').dispatchEvent(new Event('change')); $('#klaeren').click(); passt('Fund');
+    await bis(async () => { const f = (await alle('funde'))[0]; return f.klaeren && f.name.startsWith('Brief'); }, 'gespeichert');
+    const a = $('#fundTon audio'); await bis(() => a.readyState >= 1 || a.error, 'Ton lädt'); ok(!a.error, 'Ton nicht abspielbar'); await tippe('#fundZurueck');
+  });
+  await test('Nur erzählen: ohne Kamera', async () => {
+    await tippe('#nurErzaehlen'); await bis(() => $('#lage').dataset.lage === 'laeuft', 'Aufnahme'); ok(!FK.strom().getVideoTracks().length && !sicht('#ausloeser'), 'Kamera an'); passt('Erzählen');
+    await warte(2600); await tippe('#fertig'); await bis(() => $$('#fundListe .fund').length === 2, 'zweiter Fund');
+  });
+  await test('Große Besuche werden aufgeteilt, kein Fund zerrissen oder vergessen', async () => {
+    const p = FK.pakete([{ i: 1, g: 90 }, { i: 2, g: 90 }, { i: 3, g: 500 }, { i: 4, g: 10 }], 200, x => x.g);
+    ok(JSON.stringify(p.map(x => x.map(y => y.i))) === '[[1,2],[3],[4]]', JSON.stringify(p)); ok(FK.pakete([], 200, x => x.g).length === 0, 'leer');
+  });
+  await test('Paket packen (Inhalt prüft Python)', async () => {
+    await tippe('#senden'); const p = await bis(() => FK.fertigePakete && FK.fertigePakete.length && FK.fertigePakete, 'Paket'); passt('Senden'); ok(p.length === 1, 'Anzahl');
+    ok(sicht('#paketListe button'), 'kein Sendeknopf'); await fetch('/zip?' + n, { method: 'POST', body: p[0] }); await tippe('#sendenZurueck');
+  });
+  await test('Löschen fragt nach und warnt bei nicht gesendetem Besuch', async () => {
+    await tippe('#besuchLoeschen'); await bis(() => $('#frage').open, 'Frage'); ok(/noch nicht gesendet/i.test($('#frage').textContent), $('#frage').textContent); passt('Frage'); $('#frageNein').click(); await warte(200);
+    ok((await alle('besuche')).length === 1 && (await alle('fotos')).length === 3, 'trotz Nein gelöscht');
+    await tippe('#besuchLoeschen'); await bis(() => $('#frage').open, 'Frage'); $('#frageJa').click(); await bis(async () => !(await alle('besuche')).length, 'weg');
+    for (const s of ['funde', 'fotos', 'ton']) ok(!(await alle(s)).length, 'Reste in ' + s);
+  });
+  await fetch('/ergebnis?' + n, { method: 'POST', body: JSON.stringify(erg) });
+})();
