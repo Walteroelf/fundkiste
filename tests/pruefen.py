@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests der Fundkiste: startet die App in Chrome (ohne Fenster, mit Kamera-Attrappe) in mehreren iPhone-Größen."""
-import functools, http.server, io, json, os, queue, shutil, subprocess, sys, tempfile, threading, zipfile
+import functools, http.server, io, json, os, queue, shutil, subprocess, sys, tempfile, threading, time, zipfile
 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -9,6 +9,7 @@ post = [queue.Queue() for _ in GROESSEN]; zips = {}
 
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
+    def end_headers(self): self.send_header('Cache-Control', 'no-store'); super().end_headers()  # sonst täuscht der normale Browserspeicher „offline“ vor
     def do_GET(self):
         if self.path.startswith('/test?') or self.path.startswith('/rahmen?'):
             if self.path.startswith('/test?'):
@@ -53,8 +54,21 @@ def lauf(n):
     except queue.Empty: return [('Tests laufen', 'keine Antwort aus dem Browser')]
     finally: p.terminate(); p.wait(); shutil.rmtree(prof, ignore_errors=True)
 
+def offline():
+    """Einmal mit Netz öffnen, dann den Server abschalten: Die App muss starten und das auch ehrlich sagen."""
+    s2 = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(H, directory=APP)); threading.Thread(target=s2.serve_forever, daemon=True).start()
+    prof = tempfile.mkdtemp(); url = f'http://127.0.0.1:{s2.server_port}/'; ruf = [CHROME, '--headless=new', '--no-first-run', f'--user-data-dir={prof}']
+    try:
+        p = subprocess.Popen(ruf + ['--remote-debugging-port=0', url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(12); p.terminate(); p.wait(); s2.shutdown(); s2.server_close()
+        t = subprocess.run(ruf + ['--virtual-time-budget=5000', '--dump-dom', url], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=60).stdout.decode()
+        if 'id="neuerBesuch"' not in t: return 'startet ohne Netz nicht'
+        return '' if 'Bereit für offline.' in t else 'startet, zeigt aber: ' + t.split('id="offline">')[1].split('<')[0]
+    finally: shutil.rmtree(prof, ignore_errors=True)
+
 if __name__ == '__main__':
     rot = anzahl = 0
+    f = offline(); anzahl += 1; rot += bool(f); print(('  ROT   ' if f else '  grün  ') + 'Startet ohne Internet' + (f'\n          {f}' if f else ''))
     for i, (name, b, h) in enumerate(GROESSEN):
         print(f'\n{name} ({b} x {h})')
         for t, f in lauf(i):

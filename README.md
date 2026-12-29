@@ -18,4 +18,5 @@ Alte Fotos, Briefe, Urkunden und Gegenstände bei einem Besuch aufnehmen und dab
 Reines HTML und JavaScript ohne fremde Bibliotheken. Tests: `python3 tests/pruefen.py` (braucht Chrome). Regeln: `spec.md`. Schrift: Andika (SIL, Open Font License).
 
 ## Änderungen
+- **0.1.1** (29.12.2026): Offline-Anzeige robuster, eigener Test für den Start ohne Internet.
 - **0.1** (29.12.2026): erste Testfassung.

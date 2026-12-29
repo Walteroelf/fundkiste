@@ -1,5 +1,5 @@
 'use strict';
-FK.FASSUNG = '0.1';
+FK.FASSUNG = '0.1.1';
 (() => {
   const $ = s => document.querySelector(s), S = FK.S; let besuch, fund, meldeUhr, adressen = [];
   const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
@@ -82,6 +82,10 @@ FK.FASSUNG = '0.1';
   });
 
   $('#fassung').textContent = FK.FASSUNG; $('#hinweisInstall').hidden = navigator.standalone !== false;
-  if ('serviceWorker' in navigator && !/^\/test/.test(location.pathname)) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { $('#offline').textContent = 'Bereit für offline.'; }).catch(() => { $('#offline').textContent = 'Offline noch nicht bereit. Einmal mit Internet öffnen.'; });
+  if ('serviceWorker' in navigator && !/^\/test/.test(location.pathname)) {
+    /* Steuert der Service Worker die Seite schon, liegt alles im Zwischenspeicher, auch ohne Netz. */
+    const bereit = () => { $('#offline').textContent = 'Bereit für offline.'; }, da = !!navigator.serviceWorker.controller; if (da) bereit();
+    navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(bereit).catch(() => { if (!da) $('#offline').textContent = 'Offline noch nicht bereit. Einmal mit Internet öffnen.'; });
+  }
   zeigStart().catch(e => FK.melde('Der Speicher lässt sich nicht öffnen: ' + e.message));
 })();
