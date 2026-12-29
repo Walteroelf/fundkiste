@@ -79,7 +79,9 @@
   <header><button class="knopf leise" id="sendenZurueck">Zurück</button><h1>Besuch senden</h1></header>
   <p id="packStand" aria-live="polite"></p>
   <div id="paketListe" class="liste"></div>
-  <p class="hinweis">Im Teilen-Fenster AirDrop und deinen Mac wählen. Lösche den Besuch hier erst, wenn das Paket auf dem Mac liegt und sich öffnen lässt.</p>
+  <button id="allesNochmal" class="knopf leise" hidden>Alles noch einmal senden</button>
+  <div id="wege" class="hinweis"><p><b>AirDrop:</b> im Teilen-Fenster deinen Mac wählen.</p><p><b>iCloud Drive:</b> im Teilen-Fenster „In Dateien sichern“ und dann „iCloud Drive“ wählen. Die Pakete liegen dann auch bei Apple im Internet und brauchen eine gute Verbindung.</p></div>
+  <p class="hinweis">Lösche den Besuch hier erst, wenn alle Pakete auf dem Mac liegen und sich öffnen lassen.</p>
 </main>
 
 <dialog id="lupe"><img alt="Letztes Foto"><p id="lupeText"></p><button id="lupeZu" class="knopf">Gut so</button><button id="lupeWeg" class="knopf leise">Foto löschen</button></dialog>

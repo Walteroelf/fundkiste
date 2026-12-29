@@ -26,8 +26,9 @@
   const endung = typ => /png/.test(typ) ? 'png' : /hei/.test(typ) ? 'heic' : /jpe?g/.test(typ) ? 'jpg' : /webm/.test(typ) ? 'webm' : /mp4|aac|m4a/.test(typ) ? 'm4a' : 'bin';
   const json = (name, x) => ({ name, zeit: Date.now(), blob: new Blob([JSON.stringify(x, null, 1)]) });
   /* Ergebnis: [{ name, blob }] , je Paket eine ZIP-Datei */
-  FK.packe = async (besuch, grenze = 200e6, stand = () => {}) => {
-    const funde = (await FK.S.alle('funde', 'besuch', besuch.id)).sort((a, b) => a.nr - b.nr), voll = [];
+  FK.GRENZE = 40e6; /* AirDrop hängt bei großen Paketen */
+  FK.packe = async (besuch, grenze = FK.GRENZE, stand = () => {}, nur = () => true) => {
+    const alle = (await FK.S.alle('funde', 'besuch', besuch.id)).sort((a, b) => a.nr - b.nr), funde = alle.filter(nur), voll = [];
     const wurzel = [tag(besuch.zeit), sauber(besuch.name)].filter(Boolean).join('_');
     for (const f of funde) {
       const fotos = (await FK.S.alle('fotos', 'fund', f.id)).sort((a, b) => a.zeit - b.zeit), ton = await FK.S.aufnahmen(f.id);
@@ -41,13 +42,13 @@
         if (!b.rueckseite) vorn = datei;
         d.push({ name: ordner + datei, blob: b.blob, zeit: b.zeit });
       });
-      d.push(json(ordner + 'fund.json', j)); voll.push({ d, g: d.reduce((s, x) => s + x.blob.size, 0) });
+      d.push(json(ordner + 'fund.json', j)); voll.push({ f, d, g: d.reduce((s, x) => s + x.blob.size, 0) });
     }
     const p = FK.pakete(voll, grenze, x => x.g), r = [];
     for (const [i, x] of p.entries()) {
-      stand(i + 1, p.length); const teil = p.length > 1 ? `_Teil-${i + 1}-von-${p.length}` : '';
-      const blob = await FK.zip([json(`${wurzel}/besuch${teil}.json`, { besuch: besuch.name, begonnen: new Date(besuch.zeit).toISOString(), paket: i + 1, von: p.length, funde_gesamt: funde.length }), ...x.flatMap(y => y.d)]);
-      r.push(new File([blob], `Fundkiste_${wurzel}${teil}.zip`, { type: 'application/zip' }));
+      stand(i + 1, p.length); const a = x[0].f.nr, e = x[x.length - 1].f.nr, teil = `_Fund-${zwei(a)}${e > a ? '-bis-' + zwei(e) : ''}`;
+      const blob = await FK.zip([json(`${wurzel}/besuch${teil}.json`, { besuch: besuch.name, begonnen: new Date(besuch.zeit).toISOString(), paket: i + 1, von: p.length, funde_gesamt: alle.length, fund_nummern: alle.map(f => f.nr) }), ...x.flatMap(y => y.d)]);
+      const datei = new File([blob], `Fundkiste_${wurzel}${teil}.zip`, { type: 'application/zip' }); datei.funde = x.map(y => y.f); r.push(datei);
     }
     return r;
   };

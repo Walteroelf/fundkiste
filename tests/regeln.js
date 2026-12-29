@@ -123,6 +123,26 @@
     await tippe('#senden'); const p = await bis(() => FK.fertigePakete && FK.fertigePakete.length && FK.fertigePakete, 'Paket'); passt('Senden'); ok(p.length === 1, 'Anzahl');
     ok(sicht('#paketListe button'), 'kein Sendeknopf'); await fetch('/zip?' + n, { method: 'POST', body: p[0] }); await tippe('#sendenZurueck');
   });
+  await test('Kleine Pakete: Sendestand je Fund, Abbruch vermerkt nichts, nur Offenes wird gepackt', async () => {
+    const g = FK.GRENZE, gesendet = async () => (await alle('funde')).sort((a, b) => a.nr - b.nr).map(f => !!f.gesendet && f.gesendet >= (f.geaendert || 0)).join(), knoepfe = () => $$('#paketListe .paket'); let abbruch = false, geteilt = [];
+    ok(g <= 50e6, 'Pakete zu groß: ' + g);
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true }); Object.defineProperty(navigator, 'share', { configurable: true, value: async d => { if (abbruch) throw new DOMException('weg', 'AbortError'); geteilt.push(d.files[0]); } });
+    try {
+      FK.GRENZE = 1; await tippe('#senden'); await bis(() => knoepfe().length === 2, 'zwei Pakete'); passt('Zwei Pakete'); ok(sicht('#wege') && /iCloud Drive/.test($('#wege').textContent) && /Internet/.test($('#wege').textContent), 'Hinweis zu iCloud fehlt');
+      abbruch = true; knoepfe()[0].click(); await warte(200); ok(await gesendet() === 'false,false', 'Abbruch als gesendet vermerkt'); abbruch = false;
+      knoepfe()[0].click(); await bis(async () => await gesendet() === 'true,false', 'erster vermerkt'); ok(/Fund-01/.test(geteilt[0].name), geteilt[0].name); ok(/noch einmal/i.test(knoepfe()[0].textContent), knoepfe()[0].textContent);
+      await tippe('#sendenZurueck'); await bis(() => $$('#fundListe .fund').length === 2, 'Liste'); ok(/gesendet/.test($$('#fundListe .fund')[1].textContent) && !/gesendet/.test($$('#fundListe .fund')[0].textContent), 'Vermerk in der Liste');
+      await tippe('#besuchZurueck'); await bis(() => /zum Teil/.test($('.stempel')?.textContent), 'Stempel'); ok(sicht('#erinnerung'), 'Erinnerung fehlt'); await tippe('.besuchKarte');
+      await tippe('#senden'); await bis(() => knoepfe().length === 1, 'nur der offene'); knoepfe()[0].click(); await bis(async () => await gesendet() === 'true,true', 'zweiter vermerkt'); ok(geteilt[0].name !== geteilt[1].name, 'gleiche Dateinamen');
+      await tippe('#sendenZurueck'); await tippe('#besuchZurueck'); await bis(() => $('.stempel')?.textContent === 'gesendet', 'Stempel gesendet'); ok(!sicht('#erinnerung'), 'Erinnerung trotz gesendet'); await tippe('.besuchKarte');
+      await tippe('#senden'); await bis(() => sicht('#allesNochmal'), 'Alles noch einmal'); ok(!knoepfe().length && /schon gesendet/.test($('#packStand').textContent), $('#packStand').textContent); passt('Alles gesendet'); await tippe('#allesNochmal'); await bis(() => knoepfe().length === 2, 'wieder zwei'); geteilt = []; const mehr = navigator.share; Object.defineProperty(navigator, 'share', { configurable: true, value: async d => { geteilt = d.files; } }); await tippe('#alleAufEinmal'); await bis(() => geteilt.length === 2 && knoepfe().every(k => /Übergeben/.test(k.textContent)), 'alle auf einmal'); Object.defineProperty(navigator, 'share', { configurable: true, value: mehr }); await tippe('#sendenZurueck');
+      await bis(() => $$('#fundListe .fund').length === 2, 'Liste'); $$('#fundListe .fund')[1].click(); for (let i = 0; i < 2; i++) { await tippe('#klaeren'); await warte(150); } ok(await gesendet() === 'false,true', 'Änderung nicht bemerkt: ' + await gesendet()); await tippe('#fundZurueck');
+    } finally { FK.GRENZE = g; delete navigator.canShare; delete navigator.share; }
+  });
+  await test('Besuche aus älteren Fassungen behalten ihren Sendestand', async () => {
+    for (const [id, x] of [['alt1', { gesendet: 5, geaendert: 4 }], ['alt2', { gesendet: 5, geaendert: 6 }]]) { await FK.S.put('besuche', { id, name: id, zeit: 1, ...x }); await FK.S.put('funde', { id: id + 'f', besuch: id, nr: 1, zeit: 1, name: '' }); }
+    await FK.umstellen(); const a = await FK.S.get('funde', 'alt1f'), b = await FK.S.get('funde', 'alt2f'); await FK.S.besuchWeg('alt1'); await FK.S.besuchWeg('alt2'); ok(a.gesendet && !b.gesendet, JSON.stringify([a, b]));
+  });
   await test('Start erinnert an nicht gesendete Besuche, Mikrofon umschaltbar', async () => {
     await tippe('#besuchZurueck'); await bis(() => sicht('#erinnerung'), 'Erinnerung'); passt('Start mit Besuch');
     await tippe('#mikrofon'); ok(FK.verstaerkt() === false, 'nicht umgeschaltet'); await tippe('.besuchKarte'); await tippe('#nurErzaehlen'); await bis(() => $('#lage').dataset.lage === 'laeuft', 'Aufnahme');

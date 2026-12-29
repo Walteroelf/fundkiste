@@ -1,4 +1,4 @@
-# Fundkiste – Spec (Fassung 0.3, 29.12.2026)
+# Fundkiste – Spec (Fassung 0.4, 29.12.2026)
 
 **Ziel:** Bei einem Besuch Fotos, Briefe, Urkunden und Gegenstände aufnehmen und dabei reden. Fotos und Ton sind pro Fund eine feste Einheit und gehen am Ende als Paket per AirDrop an den Mac.
 
@@ -11,7 +11,9 @@
 - „Nur Fotos“: Kamera ohne Ton (Wunsch vom 29.12.2026). Das Mikrofon bleibt dabei ganz aus, die Anzeige sagt „Ohne Ton“. Ein Fund lässt sich später mit oder ohne Ton ergänzen.
 - Zwei Kamerawege: Foto in der App (Ton läuft weiter) und „Beste Qualität“ (iPhone-Kamera, Ton pausiert solange).
 - Funde ansehen, ergänzen, benennen, als „Noch klären“ markieren, löschen.
-- Besuch senden: ZIP mit einem Ordner pro Fund (Fotos, Ton, fund.json). Große Besuche in mehreren Paketen.
+- Besuch senden: ZIP mit einem Ordner pro Fund (Fotos, Ton, fund.json). Pakete von etwa 40 MB, weil AirDrop bei großen Paketen hängt (Wunsch vom 29.12.2026). Ein Fund bleibt immer ganz, die Fotos bleiben unverändert.
+- Jeder Fund merkt sich, ob er übergeben ist. „Besuch senden“ zeigt nur, was noch fehlt oder sich geändert hat. „Alles noch einmal senden“ gibt es zusätzlich.
+- Zweiter Weg: alle Pakete auf einmal über „In Dateien sichern“ in iCloud Drive (Wunsch vom 29.12.2026), mit Hinweis, dass sie dann auch bei Apple liegen.
 - Warnen, wenn 15 Sekunden lang kaum etwas zu hören ist. Mikrofon umschaltbar, Standard „verstärkt“ (im Vergleich am 29.12.2026 rund 30 dB lauter). Die Warnung hat für jede Einstellung ihre eigene Schwelle.
 - Letztes Foto klein neben dem Auslöser, antippen vergrößert, von dort löschbar.
 - „Rückseite“: gilt für das nächste Foto, danach wieder aus. Nachträglich änderbar.
@@ -38,6 +40,8 @@
 - „Nur Fotos“ speichert Fotos ohne Mikrofon und ohne Tonstücke, auch nach „Beste Qualität“ und nach einer Unterbrechung.
 - Rückseite und Art stehen in `fund.json`, die Rückseite nennt ihre Vorderseite.
 - Das Paket lässt sich fehlerfrei entpacken, jeder Fund hat seinen Ordner.
+- Nach einem übergebenen Paket sind genau dessen Funde als gesendet vermerkt, auch nach einem Neustart. Abgebrochenes Senden vermerkt nichts.
+- Wird ein gesendeter Fund geändert, gilt nur er wieder als offen.
 - Löschen fragt nach, bei nicht gesendeten Besuchen mit eigener Warnung.
 - Ist der Speicher voll, erscheint eine deutliche Meldung.
 - Alles passt auf iPhone-Größen, Knöpfe mindestens 48 px.
