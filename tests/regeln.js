@@ -75,7 +75,7 @@
   await test('„Fertig“ mitten im Foto: Foto geht nicht verloren', async () => {
     const alt = ImageCapture.prototype.takePhoto, v = (await alle('fotos')).length; ImageCapture.prototype.takePhoto = async function (x) { const b = await alt.call(this, x); await warte(700); return b; };
     try { $('#ausloeser').click(); await warte(50); await tippe('#fertig'); await bis(() => $('#fundListe .fund'), 'Liste'); ok((await alle('fotos')).length === v + 1, 'Foto fehlt'); } finally { ImageCapture.prototype.takePhoto = alt; }
-    $('#fundListe .fund').click(); await bis(() => $$('#fundFotos button').length === v + 1, 'Fotos'); $$('#fundFotos button')[v].click(); await bis(() => $('#frage').open, 'Frage'); $('#frageJa').click(); await bis(() => $$('#fundFotos button').length === v, 'gelöscht');
+    $('#fundListe .fund').click(); await bis(() => $$('#fundFotos .weg').length === v + 1, 'Fotos'); $$('#fundFotos .weg')[v].click(); await bis(() => $('#frage').open, 'Frage'); $('#frageJa').click(); await bis(() => $$('#fundFotos .weg').length === v, 'gelöscht');
     await tippe('#ergaenzen'); await bis(() => $('#lage').dataset.lage === 'laeuft', 'Ergänzen');
   });
   await test('Speicher voll: deutliche Meldung', async () => {

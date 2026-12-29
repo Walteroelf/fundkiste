@@ -32,11 +32,13 @@
     for (const f of funde) {
       const fotos = (await FK.S.alle('fotos', 'fund', f.id)).sort((a, b) => a.zeit - b.zeit), ton = await FK.S.aufnahmen(f.id);
       const ordner = `${wurzel}/${['Fund-' + zwei(f.nr), sauber(f.name || '')].filter(Boolean).join('_')}/`;
-      const j = { fund: f.nr, name: f.name || '', noch_klaeren: !!f.klaeren, begonnen: new Date(f.zeit).toISOString(), ton: [], fotos: [] }, d = [];
-      ton.forEach((t, i) => { const datei = `ton-${zwei(i + 1)}_${uhr(t.start)}.${endung(t.typ)}`; j.ton.push({ datei, start: new Date(t.start).toISOString(), ende: new Date(t.ende).toISOString() }); d.push({ name: ordner + datei, blob: t.blob, zeit: t.start }); });
+      const j = { fund: f.nr, name: f.name || '', art: f.art || '', noch_klaeren: !!f.klaeren, begonnen: new Date(f.zeit).toISOString(), ton: [], fotos: [] }, d = [];
+      ton.forEach((t, i) => { const datei = `ton-${zwei(i + 1)}_${uhr(t.start)}.${endung(t.typ)}`; j.ton.push({ datei, start: new Date(t.start).toISOString(), ende: new Date(t.ende).toISOString(), mikrofon: t.mikrofon }); d.push({ name: ordner + datei, blob: t.blob, zeit: t.start }); });
+      let vorn = null;
       fotos.forEach((b, i) => {
-        const datei = `foto-${zwei(i + 1)}_${uhr(b.zeit)}.${endung(b.blob.type)}`, k = ton.findIndex(t => b.zeit >= t.start && b.zeit <= t.ende + 1000);
-        j.fotos.push({ datei, zeit: new Date(b.zeit).toISOString(), breite: b.breite, hoehe: b.hoehe, kamera: b.weg, waehrend_ton: k < 0 ? null : j.ton[k].datei, sekunde_im_ton: k < 0 ? null : Math.round((b.zeit - ton[k].start) / 100) / 10 });
+        const datei = `foto-${zwei(i + 1)}_${uhr(b.zeit)}${b.rueckseite ? '_Rueckseite' : ''}.${endung(b.blob.type)}`, k = ton.findIndex(t => b.zeit >= t.start && b.zeit <= t.ende + 1000);
+        j.fotos.push({ datei, zeit: new Date(b.zeit).toISOString(), breite: b.breite, hoehe: b.hoehe, kamera: b.weg, rueckseite: !!b.rueckseite, rueckseite_von: b.rueckseite ? vorn : null, waehrend_ton: k < 0 ? null : j.ton[k].datei, sekunde_im_ton: k < 0 ? null : Math.round((b.zeit - ton[k].start) / 100) / 10 });
+        if (!b.rueckseite) vorn = datei;
         d.push({ name: ordner + datei, blob: b.blob, zeit: b.zeit });
       });
       d.push(json(ordner + 'fund.json', j)); voll.push({ d, g: d.reduce((s, x) => s + x.blob.size, 0) });

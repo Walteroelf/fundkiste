@@ -15,8 +15,9 @@ Alte Fotos, Briefe, Urkunden und Gegenstände bei einem Besuch aufnehmen und dab
 - Vor der Aufnahme alle Anwesenden fragen.
 
 ## Technik
-Reines HTML und JavaScript ohne fremde Bibliotheken. Tests: `python3 tests/pruefen.py` (braucht Chrome). Regeln: `spec.md`. Schrift: Andika (SIL, Open Font License).
+Reines HTML und JavaScript ohne fremde Bibliotheken. Tests: `python3 tests/pruefen.py` (braucht Chrome). Regeln: `spec.md`. Schriften kommen aus dem iPhone, nichts wird nachgeladen.
 
 ## Änderungen
+- **0.2** (29.12.2026): Aussehen wie ein alter Karteikasten. Warnung bei leisem Ton, Mikrofon normal oder verstärkt, letztes Foto groß ansehen, Rückseite markieren, Art des Funds, Erinnerung ans Senden.
 - **0.1.1** (29.12.2026): Offline-Anzeige robuster, eigener Test für den Start ohne Internet.
 - **0.1** (29.12.2026): erste Testfassung.

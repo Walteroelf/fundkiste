@@ -9,11 +9,16 @@
   const min = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const ton = () => strom && strom.getAudioTracks()[0];
   const lebt = () => { const t = ton(); return !!(t && t.readyState === 'live' && !t.muted && rek && rek.state === 'recording'); };
+  /* Lautstärke in Dezibel. Sprache lag im ersten Probelauf bei -50 bis -63, Stille bei -80. */
+  FK.LEISE_NACH = 75; const LEISE = -62; let verlauf = [];
+  FK.zuLeise = (werte, noetig) => werte.length >= noetig && werte.slice(-noetig).every(w => w < LEISE);
+  FK.pegelDb = () => { if (!messer) return NaN; const d = new Float32Array(messer.fftSize); messer.getFloatTimeDomainData(d); return Math.max(-100, 10 * Math.log10(d.reduce((s, x) => s + x * x, 0) / d.length + 1e-10)); };
+  FK.verstaerkt = neu => { if (neu !== undefined) try { localStorage.setItem('mikrofon', neu ? 'verstaerkt' : 'normal'); } catch {} try { return localStorage.getItem('mikrofon') === 'verstaerkt'; } catch { return false; } };
   const zeig = () => { if (!aktiv) return; if (lebt()) lage('laeuft', 'Ton läuft ' + min((Date.now() - beginn) / 1000)); else lage('steht', pause ? 'Ton pausiert' : 'Ton steht'); };
 
   async function oeffne() {
     const video = !mitKamera ? false : { ...(kamera ? { deviceId: { exact: kamera } } : { facingMode: { ideal: 'environment' } }), width: { ideal: 4032 }, height: { ideal: 3024 } };
-    const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: true };
+    const v = FK.verstaerkt(), audio = { echoCancellation: v, noiseSuppression: v, autoGainControl: true };
     try { strom = await navigator.mediaDevices.getUserMedia({ audio, video }); }
     catch (e) { if (!kamera) throw e; kamera = ''; strom = await navigator.mediaDevices.getUserMedia({ audio, video: { facingMode: { ideal: 'environment' } } }); }
     if (mitKamera) {
@@ -24,15 +29,15 @@
   }
   function starteTon() {
     const typ = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
-    const r = rek = new MediaRecorder(new MediaStream([ton()]), { mimeType: typ, audioBitsPerSecond: 96000 }), id = S.id(), start = beginn = Date.now(), f = fund.id; let nr = 0;
+    const r = rek = new MediaRecorder(new MediaStream([ton()]), { mimeType: typ, audioBitsPerSecond: 96000 }), id = S.id(), start = beginn = Date.now(), f = fund.id, mikrofon = FK.verstaerkt() ? 'verstaerkt' : 'normal'; verlauf = []; let nr = 0;
     r.fertig = new Promise(res => {
       r.onstop = () => res(arbeit);
-      r.ondataavailable = e => { if (!e.data.size) return; const x = { id: `${id}-${String(nr).padStart(6, '0')}`, fund: f, aufnahme: id, nr: nr++, start, zeit: Date.now(), typ: r.mimeType || typ, blob: e.data };
+      r.ondataavailable = e => { if (!e.data.size) return; const x = { id: `${id}-${String(nr).padStart(6, '0')}`, fund: f, aufnahme: id, nr: nr++, start, zeit: Date.now(), typ: r.mimeType || typ, mikrofon, blob: e.data };
         arbeit = arbeit.then(() => S.put('ton', x)).catch(() => FK.melde('Ton nicht gespeichert. Ist der Speicher voll?')); };
     });
     r.onerror = () => FK.nachsehen(); r.start(2000);
     const t = ton(); t.onended = () => FK.nachsehen(); t.onmute = zeig; t.onunmute = zeig;
-    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); const q = ac.createMediaStreamSource(strom); messer = ac.createAnalyser(); messer.fftSize = 512; q.connect(messer); } catch { messer = null; }
+    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); const q = ac.createMediaStreamSource(strom); messer = ac.createAnalyser(); messer.fftSize = 4096; q.connect(messer); } catch { messer = null; }
     zeig();
   }
   async function halt() {
@@ -44,10 +49,13 @@
 
   FK.beginne = async (f, kameraAn) => {
     fund = f; mitKamera = kameraAn; aktiv = true; pause = false; lage('aus', 'Startet …');
-    $('#bild').hidden = $('#kameraReihe').hidden = !kameraAn; $('#zuhoeren').hidden = kameraAn;
+    for (const s of ['#bild', '#arten', '#kameraReihe', '#kameraReihe2']) $(s).hidden = !kameraAn; $('#leise').hidden = true; rueck(false); $('#zuhoeren').hidden = kameraAn;
     try { await starte(); } catch (e) { await halt(); aktiv = false; throw e; }
     bleibWach(); clearInterval(uhr);
-    uhr = setInterval(() => { zeig(); let p = 0; if (messer && lebt()) { const d = new Uint8Array(messer.fftSize); messer.getByteTimeDomainData(d); p = Math.min(1, Math.max(...d.map(x => Math.abs(x - 128))) / 50); } $('#pegel').value = p; }, 200);
+    uhr = setInterval(() => { zeig(); const db = lebt() ? FK.pegelDb() : NaN;
+      if (Number.isFinite(db)) { verlauf.push(db); if (verlauf.length > 400) verlauf.splice(0, 200); } $('#pegel').value = Number.isFinite(db) ? Math.max(0, Math.min(1, (db + 78) / 40)) : 0;
+      $('#leise').hidden = !lebt() || !FK.zuLeise(verlauf, FK.LEISE_NACH);
+    }, 200);
   };
   FK.beende = async () => { await fotoLauf.catch(() => {}); aktiv = false; clearInterval(uhr); if (neustart) await neustart.catch(() => {}); await halt(); await arbeit; try { wache && wache.release(); } catch {} wache = null; lage('aus', ''); };
   /* Steht der Ton, obwohl er laufen sollte, beginnt im selben Fund eine neue Aufnahme. */
@@ -60,10 +68,12 @@
 
   const masse = async blob => { const u = URL.createObjectURL(blob), i = new Image(); try { i.src = u; await i.decode(); return [i.naturalWidth, i.naturalHeight]; } catch { return [0, 0]; } finally { URL.revokeObjectURL(u); } };
   const mitFrist = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(Error('zu langsam')), ms))]);
+  let istRueck = false; const rueck = b => { istRueck = b; $('#rueckseite').setAttribute('aria-pressed', b); }; FK.rueckseite = () => rueck(!istRueck);
   async function sichere(blob, zeit, weg) {
     const [breite, hoehe] = await masse(blob);
-    try { await S.put('fotos', { id: S.id(), fund: fund.id, zeit, weg, breite, hoehe, blob }); } catch { FK.melde('Foto nicht gespeichert. Ist der Speicher voll?'); return; }
-    await FK.zaehle(); $('#zahlFotos').textContent += breite ? `, zuletzt ${(breite * hoehe / 1e6).toFixed(1).replace('.', ',')} Megapixel` : '';
+    const foto = { id: S.id(), fund: fund.id, zeit, weg, breite, hoehe, rueckseite: istRueck, blob };
+    try { await S.put('fotos', foto); } catch { FK.melde('Foto nicht gespeichert. Ist der Speicher voll?'); return; }
+    rueck(false); await FK.zaehle(); FK.zeigLetztes(foto); $('#zahlFotos').textContent += breite ? `, zuletzt ${(breite * hoehe / 1e6).toFixed(1).replace('.', ',')} Megapixel` : '';
   }
   let fotoLauf = Promise.resolve();
   FK.foto = () => fotoLauf = pause && !lebt() ? FK.besteQualitaetEnde() : macheFoto();

@@ -6,13 +6,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fundkiste">
-<meta name="theme-color" content="#4DB2E6">
+<meta name="theme-color" content="#3F4F3D">
+<meta name="color-scheme" content="light">
 <meta name="robots" content="noindex">
 <title>Fundkiste</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="design.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -21,8 +21,10 @@
 <main id="start" class="seite">
   <header><h1>Fundkiste</h1></header>
   <p id="hinweisInstall" class="hinweis" hidden>Zuerst auf den Home-Bildschirm legen: unten auf „Teilen“, dann „Zum Home-Bildschirm“. Danach nur noch von dort öffnen, sonst liegen die Funde an zwei Orten.</p>
+  <p id="erinnerung" class="hinweis" hidden></p>
   <button id="neuerBesuch" class="knopf gross">Neuer Besuch</button>
   <div id="besuchListe" class="liste"></div>
+  <button id="mikrofon" class="knopf leise" aria-pressed="false">Mikrofon: normal</button>
   <p class="klein"><span id="offline">Wird für offline vorbereitet …</span><br>Alles bleibt auf diesem iPhone, bis du es sendest.<br>Fassung <span id="fassung"></span></p>
 </main>
 
@@ -45,14 +47,16 @@
 
 <main id="aufnahme" hidden>
   <div id="kopf"><span id="aufTitel"></span><span id="lage" data-lage="aus" aria-live="polite"></span><meter id="pegel" min="0" max="1" value="0" aria-label="Lautstärke"></meter></div>
-  <div id="sucher"><video id="bild" playsinline muted autoplay></video><p id="zuhoeren" hidden>Einfach erzählen.<br>Der Ton läuft mit.</p><div id="blitz"></div></div>
+  <div id="sucher"><video id="bild" playsinline muted autoplay></video><p id="zuhoeren" hidden>Einfach erzählen.<br>Der Ton läuft mit.</p><div id="blitz"></div><p id="leise" aria-live="polite" hidden>Kaum etwas zu hören. Leg das iPhone näher zu dem, der spricht.</p></div>
   <div id="leiste">
     <p id="zahlFotos" aria-live="polite"></p>
+    <div id="arten" class="arten" role="group" aria-label="Was ist es?"><button data-art="Foto" aria-pressed="false"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14"/><path d="M4 16l5-5 4 4 3-3 4 4"/></svg><span>Foto</span></button><button data-art="Brief" aria-pressed="false"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12"/><path d="M3 7l9 7 9-7"/></svg><span>Brief</span></button><button data-art="Urkunde" aria-pressed="false"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 9h6M9 13h7"/><circle cx="15" cy="17" r="1.5"/></svg><span>Urkunde</span></button><button data-art="Gegenstand" aria-pressed="false"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v4L7 11v9h10v-9l-3-4V3M7 14h10"/></svg><span>Gegenstand</span></button></div>
     <div id="kameraReihe">
-      <label class="knopf leise" id="besteKnopf" for="besteDatei">Beste Qualität</label>
+      <div id="letztesPlatz"><button id="letztes" aria-label="Letztes Foto groß ansehen" hidden><img alt=""></button></div>
       <button id="ausloeser" aria-label="Foto machen"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
-      <button class="knopf leise" id="objektiv">Objektiv</button>
+      <button class="knopf leise" id="rueckseite" aria-pressed="false">Rückseite</button>
     </div>
+    <div id="kameraReihe2"><label class="knopf leise" id="besteKnopf" for="besteDatei">Beste Qualität</label><button class="knopf leise" id="objektiv">Objektiv</button></div>
     <button id="fertig" class="knopf gruen gross">Fertig</button>
   </div>
   <input type="file" id="besteDatei" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
@@ -62,6 +66,7 @@
   <header><button class="knopf leise" id="fundZurueck">Zurück</button><h1 id="fundTitel"></h1></header>
   <label for="fundName">Name (muss nicht sein)</label>
   <input type="text" id="fundName" maxlength="80" autocomplete="off" placeholder="Zum Beispiel: Brief von Onkel Otto">
+  <div id="fundArten" class="arten" role="group" aria-label="Was ist es?"><button data-art="Foto" aria-pressed="false"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14"/><path d="M4 16l5-5 4 4 3-3 4 4"/></svg><span>Foto</span></button><button data-art="Brief" aria-pressed="false"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12"/><path d="M3 7l9 7 9-7"/></svg><span>Brief</span></button><button data-art="Urkunde" aria-pressed="false"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 9h6M9 13h7"/><circle cx="15" cy="17" r="1.5"/></svg><span>Urkunde</span></button><button data-art="Gegenstand" aria-pressed="false"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v4L7 11v9h10v-9l-3-4V3M7 14h10"/></svg><span>Gegenstand</span></button></div>
   <button id="klaeren" class="knopf leise" aria-pressed="false">Noch klären</button>
   <button id="ergaenzen" class="knopf">Ergänzen: Ton und Fotos</button>
   <div id="fundFotos"></div>
@@ -76,6 +81,7 @@
   <p class="hinweis">Im Teilen-Fenster AirDrop und deinen Mac wählen. Lösche den Besuch hier erst, wenn das Paket auf dem Mac liegt und sich öffnen lässt.</p>
 </main>
 
+<dialog id="lupe"><img alt="Letztes Foto"><p id="lupeText"></p><button id="lupeZu" class="knopf">Gut so</button><button id="lupeWeg" class="knopf leise">Foto löschen</button></dialog>
 <dialog id="frage"><p id="frageText"></p><button id="frageNein" class="knopf">Nein, behalten</button><button id="frageJa" class="knopf orange">Ja, löschen</button></dialog>
 
 <script src="js/speicher.js"></script>

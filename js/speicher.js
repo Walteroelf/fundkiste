@@ -35,7 +35,7 @@ FK.S = (() => {
     async aufnahmen(fund) {
       const m = new Map();
       for (const t of (await this.alle('ton', 'fund', fund)).sort((a, b) => a.start - b.start || a.nr - b.nr)) { if (!m.has(t.aufnahme)) m.set(t.aufnahme, []); m.get(t.aufnahme).push(t); }
-      return [...m.values()].map(s => ({ start: s[0].start, ende: s[s.length - 1].zeit, typ: s[0].typ, blob: new Blob(s.map(t => t.blob), { type: s[0].typ }) }));
+      return [...m.values()].map(s => ({ start: s[0].start, ende: s[s.length - 1].zeit, typ: s[0].typ, mikrofon: s[0].mikrofon || 'normal', blob: new Blob(s.map(t => t.blob), { type: s[0].typ }) }));
     }
   };
 })();

@@ -1,58 +1,88 @@
-/* Eigenes der Fundkiste. Farben, Schrift und Knöpfe kommen aus design.css. */
-@font-face { font-family: "Andika"; src: url("schriften/andika-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "Andika"; src: url("schriften/andika-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+/* Fundkiste: alter Karteikasten. Papier, Flaschengrün, Ziegelrot. Schriften kommen aus dem iPhone. */
+:root { --papier: #E9DFC7; --karte: #FBF6E7; --leinen: #D9CBA9; --kante: #B9A987; --rand: #7A6A4F; --tinte: #33291C; --leise: #5F5139; --gruen: #3F4F3D; --creme: #F7EFDB; --ziegel: #8F4029; --gold: #E3C77D;
+  --maschine: "American Typewriter", "Courier New", monospace; --hand: "Bradley Hand", "Noteworthy", "Segoe Print", cursive; color-scheme: light; }
+*, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { background: var(--hg); overflow-wrap: anywhere; }
-h1 { font-size: var(--gr-2); font-weight: 700; margin: 0; line-height: 1.2; }
-.knopf { font-weight: 400; text-align: center; }
-.seite { max-width: 620px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 24px); display: flex; flex-direction: column; gap: 16px; }
-.seite header { display: flex; align-items: center; gap: 12px; min-height: 56px; }
-.seite header .knopf { padding: 0 14px; flex: none; }
-#start h1 { font-size: var(--gr-4); font-weight: 400; }
-.gross { min-height: 76px; font-size: var(--gr-2); }
-.klein { font-size: 15px; color: var(--leise); margin: 0; }
-.hinweis { margin: 0; padding: 12px 14px; border-left: 6px solid var(--gelb); background: var(--karte); border-radius: 6px; }
-input[type=text] { width: 100%; min-height: 56px; padding: 0 14px; border: 2px solid var(--rand); border-radius: var(--rundung); background: var(--karte); }
-label { margin-bottom: -10px; }
-.liste { display: flex; flex-direction: column; gap: 10px; }
-.fund, .besuchKarte { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 76px; padding: 8px 12px; text-align: left; border: 2px solid var(--linie); border-radius: var(--rundung); background: var(--karte); }
-.fund img, .fund .leer { width: 60px; height: 60px; object-fit: cover; border-radius: 8px; flex: none; background: var(--flaeche-2); }
-.fund .leer { display: grid; place-items: center; }
-.fund small, .besuchKarte small { display: block; color: var(--leise); font-size: 15px; }
-.marke { display: inline-block; padding: 0 8px; border-radius: 6px; background: var(--gelb); color: var(--dunkelblau); font-size: 15px; }
-#besuchFuss { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
-#klaeren[aria-pressed=true] { background: var(--gelb); color: var(--dunkelblau); }
-#fundFotos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-#fundFotos figure { margin: 0; background: var(--karte); border-radius: var(--rundung); padding: 6px; }
-#fundFotos img { width: 100%; height: 150px; object-fit: contain; display: block; }
-#fundFotos figcaption { font-size: 14px; color: var(--leise); margin: 4px 0; }
-#fundFotos .knopf { width: 100%; min-height: 48px; padding: 0 6px; }
-#fundTon { display: flex; flex-direction: column; gap: 8px; }
-#fundTon audio { width: 100%; height: 48px; }
-#meldung { position: fixed; z-index: 9; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 12px); margin: 0; padding: 14px 16px; border-radius: var(--rundung); border: 2px solid var(--dunkelblau); background: var(--orange); color: var(--dunkelblau); }
+html, body { margin: 0; background: var(--papier); }
+body { font: 17px/1.4 var(--maschine); color: var(--tinte); -webkit-text-size-adjust: 100%; overflow-wrap: anywhere; }
+button, input { font: inherit; color: inherit; }
+button, label { cursor: pointer; touch-action: manipulation; }
+button:disabled { opacity: .5; }
+:focus-visible { outline: 3px solid var(--ziegel); outline-offset: 2px; }
+.symbol { width: 1.3em; height: 1.3em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
-#aufnahme { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--hg); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
-#kopf { display: grid; grid-template-columns: auto 1fr 64px; align-items: center; gap: 10px; padding: 8px 14px; }
-#lage { padding: 4px 10px; border-radius: 8px; background: var(--silber); color: var(--dunkelblau); text-align: center; font-variant-numeric: tabular-nums; }
-#lage[data-lage=laeuft] { background: var(--gruen); }
-#lage[data-lage=steht] { background: var(--orange); }
+.knopf { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 6px 18px; text-align: center; border: 1px solid var(--gruen); border-radius: 4px; background: var(--gruen); color: var(--creme); }
+.knopf.leise { background: var(--karte); color: var(--tinte); border-color: var(--rand); }
+.knopf.gruen, .knopf.orange { background: var(--ziegel); border-color: var(--ziegel); color: #FFF6E6; }
+.knopf[aria-pressed=true], .arten button[aria-pressed=true] { background: var(--gold); border-color: var(--rand); color: var(--tinte); }
+.gross { min-height: 72px; font-size: 21px; }
+
+.seite { max-width: 620px; min-height: 100vh; margin: 0 auto; padding: 0 16px calc(env(safe-area-inset-bottom) + 24px); display: flex; flex-direction: column; gap: 14px; }
+.seite header { display: flex; align-items: center; gap: 14px; margin: 0 -16px 4px; padding: calc(env(safe-area-inset-top) + 10px) 16px 10px; min-height: 68px; background: var(--gruen); color: var(--creme); border-bottom: 4px double var(--gold); }
+.seite header .knopf { min-height: 48px; padding: 0 12px; background: transparent; color: var(--creme); border-color: var(--gold); flex: none; }
+h1 { font-size: 21px; font-weight: 400; margin: 0; line-height: 1.2; }
+#start h1 { font-size: 32px; }
+#besuchTitel, .hand { font-family: var(--hand); font-size: 23px; line-height: 1.2; }
+.hand { display: block; font-size: 21px; }
+.klein { font-size: 14px; color: var(--leise); margin: 0; }
+.hinweis { margin: 0; padding: 12px 14px; background: var(--karte); border: 1px solid var(--kante); border-left: 6px solid var(--ziegel); }
+input[type=text] { width: 100%; min-height: 56px; padding: 0 12px; font-family: var(--hand); font-size: 22px; border: 1px solid var(--rand); border-radius: 0; background: var(--karte); }
+input::placeholder { color: var(--leise); opacity: 1; }
+label { margin-bottom: -8px; }
+
+.liste { display: flex; flex-direction: column; gap: 12px; }
+.fund, .besuchKarte { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 84px; padding: 10px 12px; text-align: left; background: var(--karte); border: 1px solid var(--kante); border-top: 4px solid var(--ziegel); border-radius: 0; }
+.fund > div, .besuchKarte > div { flex: 1; min-width: 0; }
+.fund small, .besuchKarte small { display: block; color: var(--leise); font-size: 14px; }
+.nr { display: block; font-size: 15px; }
+.fund .leer { width: 66px; height: 66px; flex: none; display: grid; place-items: center; background: var(--leinen); font-size: 15px; }
+.marke { display: inline-block; margin-top: 3px; padding: 1px 8px; background: var(--gold); font-size: 14px; }
+.stempel { flex: none; padding: 3px 8px; border: 2px solid var(--ziegel); color: var(--ziegel); font-size: 14px; transform: rotate(-4deg); }
+.stempel.ja { border-color: var(--gruen); color: var(--gruen); }
+
+/* Abzug mit weißem Rand und Fotoecken wie im Album */
+.abzug { position: relative; display: block; background: #FFFDF6; border: 1px solid var(--kante); padding: 5px; }
+.abzug img { display: block; width: 100%; object-fit: cover; }
+.abzug::after { --e: var(--rand); content: ""; position: absolute; inset: -3px; pointer-events: none; background: linear-gradient(135deg, var(--e) 50%, transparent 50%) 0 0, linear-gradient(225deg, var(--e) 50%, transparent 50%) 100% 0, linear-gradient(45deg, var(--e) 50%, transparent 50%) 0 100%, linear-gradient(315deg, var(--e) 50%, transparent 50%) 100% 100%; background-size: 15px 15px; background-repeat: no-repeat; }
+.fund .abzug { width: 66px; flex: none; } .fund .abzug img { height: 54px; }
+#fundFotos { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 14px; padding: 6px 3px; }
+#fundFotos figure { margin: 0; } #fundFotos .abzug img { height: 170px; object-fit: contain; }
+#fundFotos figcaption { font-size: 14px; color: var(--leise); margin: 6px 0; text-align: center; }
+#fundFotos .knopf { width: 100%; min-height: 48px; padding: 0 4px; margin-bottom: 6px; }
+#fundTon { display: flex; flex-direction: column; gap: 8px; } #fundTon audio { width: 100%; height: 48px; }
+#besuchFuss { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+
+.arten { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.arten button { min-width: 0; min-height: 52px; padding: 4px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--kante); border-radius: 3px; background: var(--karte); font-size: 13px; line-height: 1.1; }
+.arten .symbol { width: 21px; height: 21px; }
+
+#meldung { position: fixed; z-index: 9; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 12px); margin: 0; padding: 14px 16px; border: 2px solid var(--tinte); background: var(--gold); }
+#aufnahme { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--papier); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+#kopf { display: grid; grid-template-columns: auto 1fr 64px; align-items: center; gap: 10px; padding: 7px 14px; }
+#lage { padding: 4px 8px; text-align: center; background: var(--leinen); font-variant-numeric: tabular-nums; }
+#lage[data-lage=laeuft] { background: var(--gruen); color: var(--creme); }
+#lage[data-lage=steht] { background: var(--ziegel); color: #FFF6E6; }
 #pegel { width: 64px; height: 18px; }
-#sucher { position: relative; flex: 1; min-height: 0; background: var(--dunkelblau); display: grid; place-items: center; }
+#sucher { position: relative; flex: 1; min-height: 0; margin: 0 14px; border: 6px solid #FFFDF6; outline: 1px solid var(--kante); background: #2B2620; display: grid; place-items: center; }
 #bild { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-#zuhoeren { margin: 0; color: var(--dunkelblau); background: var(--hellgruen); padding: 16px 24px; border-radius: var(--rundung); font-size: var(--gr-2); text-align: center; }
-#blitz { position: absolute; inset: 0; background: var(--weiss); opacity: 0; pointer-events: none; }
-#blitz.an { animation: blitz .25s; }
-@keyframes blitz { from { opacity: .8; } to { opacity: 0; } }
-#leiste { padding: 8px 14px 12px; display: flex; flex-direction: column; gap: 8px; }
-#leiste .gross { min-height: 60px; }
-#zahlFotos { margin: 0; text-align: center; font-size: 16px; min-height: 1.4em; }
-#kameraReihe { display: grid; grid-template-columns: 1fr 84px 1fr; gap: 12px; align-items: center; }
-#kameraReihe .knopf { padding: 0 6px; font-size: 16px; line-height: 1.15; margin: 0; }
-button, label { touch-action: manipulation; }
-#ausloeser { width: 84px; height: 84px; border-radius: 50%; border: 4px solid var(--dunkelblau); background: var(--hellblau); color: var(--dunkelblau); display: grid; place-items: center; }
-#ausloeser .symbol { width: 36px; height: 36px; }
+#zuhoeren { margin: 0; padding: 18px 24px; background: var(--karte); font-family: var(--hand); font-size: 24px; text-align: center; }
+#leise { position: absolute; left: 8px; right: 8px; bottom: 8px; margin: 0; padding: 8px 12px; background: var(--gold); font-size: 16px; text-align: center; }
+#blitz { position: absolute; inset: 0; background: #FFFDF6; opacity: 0; pointer-events: none; }
+#blitz.an { animation: blitz .25s; } @keyframes blitz { from { opacity: .7; } to { opacity: 0; } }
+#leiste { padding: 6px 14px 10px; display: flex; flex-direction: column; gap: 7px; }
+#leiste .gross { min-height: 58px; }
+#zahlFotos { margin: 0; text-align: center; font-size: 14px; min-height: 1.4em; color: var(--leise); }
+#kameraReihe { display: grid; grid-template-columns: 1fr 80px 1fr; gap: 12px; align-items: center; }
+#kameraReihe2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#kameraReihe .knopf, #kameraReihe2 .knopf { padding: 0 4px; margin: 0; min-height: 48px; font-size: 15px; }
+#letztesPlatz { display: grid; place-items: center; min-height: 72px; }
+#letztes { width: 72px; height: 72px; padding: 4px; background: #FFFDF6; border: 1px solid var(--rand); border-radius: 0; }
+#letztes img { display: block; width: 100%; height: 100%; object-fit: cover; }
+#ausloeser { width: 80px; height: 80px; border-radius: 50%; border: 6px double var(--creme); background: var(--gruen); color: var(--creme); display: grid; place-items: center; }
+#ausloeser .symbol { width: 34px; height: 34px; }
 #besteDatei { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-dialog { border: 2px solid var(--dunkelblau); border-radius: var(--rundung-gross); background: var(--karte); color: var(--text); max-width: min(420px, calc(100vw - 32px)); padding: 20px; }
-dialog::backdrop { background: rgb(13 43 78 / .55); }
-dialog p { margin: 0 0 16px; white-space: pre-line; }
-dialog .knopf { width: 100%; margin-top: 10px; }
+dialog { width: min(420px, calc(100vw - 24px)); max-width: none; padding: 18px; border: 1px solid var(--rand); border-top: 5px solid var(--ziegel); border-radius: 0; background: var(--karte); color: var(--tinte); }
+dialog::backdrop { background: rgb(43 38 32 / .7); }
+dialog p { margin: 0 0 14px; white-space: pre-line; } dialog .knopf { width: 100%; margin-top: 10px; }
+#lupe img { display: block; width: 100%; max-height: 62vh; object-fit: contain; background: #2B2620; } #lupe p { margin: 10px 0 0; text-align: center; }
+@media (prefers-reduced-motion: reduce) { #blitz.an { animation: none; } }
