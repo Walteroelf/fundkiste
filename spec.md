@@ -1,4 +1,4 @@
-# Fundkiste – Spec (Fassung 0.2, 29.12.2026)
+# Fundkiste – Spec (Fassung 0.2.1, 29.12.2026)
 
 **Ziel:** Bei einem Besuch Fotos, Briefe, Urkunden und Gegenstände aufnehmen und dabei reden. Fotos und Ton sind pro Fund eine feste Einheit und gehen am Ende als Paket per AirDrop an den Mac.
 
@@ -11,7 +11,7 @@
 - Zwei Kamerawege: Foto in der App (Ton läuft weiter) und „Beste Qualität“ (iPhone-Kamera, Ton pausiert solange).
 - Funde ansehen, ergänzen, benennen, als „Noch klären“ markieren, löschen.
 - Besuch senden: ZIP mit einem Ordner pro Fund (Fotos, Ton, fund.json). Große Besuche in mehreren Paketen.
-- Warnen, wenn 15 Sekunden lang kaum etwas zu hören ist. Mikrofon umschaltbar: normal oder verstärkt (zum Ausprobieren).
+- Warnen, wenn 15 Sekunden lang kaum etwas zu hören ist. Mikrofon umschaltbar, Standard „verstärkt“ (im Vergleich am 29.12.2026 rund 30 dB lauter). Die Warnung hat für jede Einstellung ihre eigene Schwelle.
 - Letztes Foto klein neben dem Auslöser, antippen vergrößert, von dort löschbar.
 - „Rückseite“: gilt für das nächste Foto, danach wieder aus. Nachträglich änderbar.
 - Art des Funds mit einem Tipp, freiwillig: Foto, Brief, Urkunde, Gegenstand.

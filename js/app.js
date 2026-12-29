@@ -1,5 +1,5 @@
 'use strict';
-FK.FASSUNG = '0.2';
+FK.FASSUNG = '0.2.1';
 (() => {
   const $ = s => document.querySelector(s), S = FK.S; let besuch, fund, meldeUhr, adressen = [];
   const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };

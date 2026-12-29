@@ -51,8 +51,10 @@
     await tippe('#arten [data-art=Urkunde]'); await bis(async () => await art() === '', 'zurückgenommen'); await tippe('#arten [data-art=Brief]'); await bis(async () => await art() === 'Brief', 'Brief');
   });
   await test('Leiser Ton: Warnung kommt und geht', async () => {
-    ok(FK.zuLeise([-80, -75, -70], 3) && !FK.zuLeise([-80, -48, -70], 3) && !FK.zuLeise([-80, -80], 3), 'Regel falsch');
-    const alt = FK.pegelDb, n = FK.LEISE_NACH; try { FK.LEISE_NACH = 5; FK.pegelDb = () => -80; await bis(() => sicht('#leise'), 'Warnung'); passt('Leise'); FK.pegelDb = () => -48; await bis(() => !sicht('#leise'), 'Warnung weg'); } finally { FK.pegelDb = alt; FK.LEISE_NACH = n; }
+    ok(FK.verstaerkt() === true, 'verstärkt ist nicht Standard');
+    ok(FK.zuLeise([-60, -58, -55], 3) && !FK.zuLeise([-60, -30, -58], 3) && !FK.zuLeise([-60, -60], 3), 'Regel verstärkt falsch');
+    FK.verstaerkt(false); const normal = FK.zuLeise([-80, -75, -70], 3) && !FK.zuLeise([-80, -55, -70], 3); FK.verstaerkt(true); ok(normal, 'Regel normal falsch');
+    const alt = FK.pegelDb, n = FK.LEISE_NACH; try { FK.LEISE_NACH = 5; FK.pegelDb = () => -58; await bis(() => sicht('#leise'), 'Warnung'); passt('Leise'); FK.pegelDb = () => -30; await bis(() => !sicht('#leise'), 'Warnung weg'); } finally { FK.pegelDb = alt; FK.LEISE_NACH = n; }
     ok(Number.isFinite(FK.pegelDb()), 'Pegel wird nicht gemessen');
   });
   await test('Ton bricht ab: ehrliche Anzeige, dann neue Aufnahme im selben Fund', async () => {
@@ -106,9 +108,9 @@
   });
   await test('Start erinnert an nicht gesendete Besuche, Mikrofon umschaltbar', async () => {
     await tippe('#besuchZurueck'); await bis(() => sicht('#erinnerung'), 'Erinnerung'); passt('Start mit Besuch');
-    await tippe('#mikrofon'); ok(FK.verstaerkt() === true, 'nicht verstärkt'); await tippe('.besuchKarte'); await tippe('#nurErzaehlen'); await bis(() => $('#lage').dataset.lage === 'laeuft', 'Aufnahme');
-    ok(FK.strom().getAudioTracks()[0].getSettings().echoCancellation === true, 'Einstellung kommt nicht an'); await warte(300); await tippe('#fertig'); await bis(() => $$('#fundListe .fund').length === 3, 'dritter Fund');
-    await tippe('#besuchZurueck'); await tippe('#mikrofon'); ok(FK.verstaerkt() === false, 'nicht zurück'); await tippe('.besuchKarte'); await bis(() => sicht('#besuchLoeschen'), 'Besuch');
+    await tippe('#mikrofon'); ok(FK.verstaerkt() === false, 'nicht umgeschaltet'); await tippe('.besuchKarte'); await tippe('#nurErzaehlen'); await bis(() => $('#lage').dataset.lage === 'laeuft', 'Aufnahme');
+    ok(FK.strom().getAudioTracks()[0].getSettings().echoCancellation === false, 'Einstellung kommt nicht an'); await warte(300); await tippe('#fertig'); await bis(() => $$('#fundListe .fund').length === 3, 'dritter Fund');
+    await tippe('#besuchZurueck'); await tippe('#mikrofon'); ok(FK.verstaerkt() === true, 'nicht zurück'); await tippe('.besuchKarte'); await bis(() => sicht('#besuchLoeschen'), 'Besuch');
   });
   await test('Löschen fragt nach und warnt bei nicht gesendetem Besuch', async () => {
     await tippe('#besuchLoeschen'); await bis(() => $('#frage').open, 'Frage'); ok(/noch nicht gesendet/i.test($('#frage').textContent), $('#frage').textContent); passt('Frage'); $('#frageNein').click(); await warte(200);

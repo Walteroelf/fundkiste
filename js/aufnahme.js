@@ -9,11 +9,11 @@
   const min = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const ton = () => strom && strom.getAudioTracks()[0];
   const lebt = () => { const t = ton(); return !!(t && t.readyState === 'live' && !t.muted && rek && rek.state === 'recording'); };
-  /* Lautstärke in Dezibel. Sprache lag im ersten Probelauf bei -50 bis -63, Stille bei -80. */
-  FK.LEISE_NACH = 75; const LEISE = -62; let verlauf = [];
-  FK.zuLeise = (werte, noetig) => werte.length >= noetig && werte.slice(-noetig).every(w => w < LEISE);
+  /* Lautstärke in Dezibel. Gemessen am iPhone: normal Sprache um -58, Stille -87; verstärkt Sprache um -27, Stille -60. */
+  FK.LEISE_NACH = 75; const stufe = () => FK.verstaerkt() ? { leise: -48, von: -62, bis: -18 } : { leise: -66, von: -82, bis: -42 }; let verlauf = [];
+  FK.zuLeise = (werte, noetig) => werte.length >= noetig && werte.slice(-noetig).every(w => w < stufe().leise);
   FK.pegelDb = () => { if (!messer) return NaN; const d = new Float32Array(messer.fftSize); messer.getFloatTimeDomainData(d); return Math.max(-100, 10 * Math.log10(d.reduce((s, x) => s + x * x, 0) / d.length + 1e-10)); };
-  FK.verstaerkt = neu => { if (neu !== undefined) try { localStorage.setItem('mikrofon', neu ? 'verstaerkt' : 'normal'); } catch {} try { return localStorage.getItem('mikrofon') === 'verstaerkt'; } catch { return false; } };
+  FK.verstaerkt = neu => { if (neu !== undefined) try { localStorage.setItem('mikrofon', neu ? 'verstaerkt' : 'normal'); } catch {} try { return localStorage.getItem('mikrofon') !== 'normal'; } catch { return true; } };
   const zeig = () => { if (!aktiv) return; if (lebt()) lage('laeuft', 'Ton läuft ' + min((Date.now() - beginn) / 1000)); else lage('steht', pause ? 'Ton pausiert' : 'Ton steht'); };
 
   async function oeffne() {
@@ -53,7 +53,7 @@
     try { await starte(); } catch (e) { await halt(); aktiv = false; throw e; }
     bleibWach(); clearInterval(uhr);
     uhr = setInterval(() => { zeig(); const db = lebt() ? FK.pegelDb() : NaN;
-      if (Number.isFinite(db)) { verlauf.push(db); if (verlauf.length > 400) verlauf.splice(0, 200); } $('#pegel').value = Number.isFinite(db) ? Math.max(0, Math.min(1, (db + 78) / 40)) : 0;
+      if (Number.isFinite(db)) { verlauf.push(db); if (verlauf.length > 400) verlauf.splice(0, 200); } $('#pegel').value = Number.isFinite(db) ? Math.max(0, Math.min(1, (db - stufe().von) / (stufe().bis - stufe().von))) : 0;
       $('#leise').hidden = !lebt() || !FK.zuLeise(verlauf, FK.LEISE_NACH);
     }, 200);
   };
