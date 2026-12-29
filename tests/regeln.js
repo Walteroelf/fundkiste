@@ -123,25 +123,29 @@
     await tippe('#senden'); const p = await bis(() => FK.fertigePakete && FK.fertigePakete.length && FK.fertigePakete, 'Paket'); passt('Senden'); ok(p.length === 1, 'Anzahl');
     ok(sicht('#paketListe button'), 'kein Sendeknopf'); await fetch('/zip?' + n, { method: 'POST', body: p[0] }); await tippe('#sendenZurueck');
   });
-  await test('Kleine Pakete: Sendestand je Fund, Abbruch vermerkt nichts, nur Offenes wird gepackt', async () => {
-    const g = FK.GRENZE, gesendet = async () => (await alle('funde')).sort((a, b) => a.nr - b.nr).map(f => !!f.gesendet && f.gesendet >= (f.geaendert || 0)).join(), knoepfe = () => $$('#paketListe .paket'); let abbruch = false, geteilt = [];
+  await test('Kleine Pakete: „angekommen“ nur nach eigener Bestätigung, nur Offenes wird gepackt', async () => {
+    const g = FK.GRENZE, da = async () => (await alle('funde')).sort((a, b) => a.nr - b.nr).map(f => !!f.angekommen && f.angekommen >= (f.geaendert || 0)).join(), knoepfe = () => $$('#paketListe .paket'), haken = () => $$('#paketListe .angekommen'); let abbruch = false, geteilt = [];
     ok(g <= 50e6, 'Pakete zu groß: ' + g);
-    Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true }); Object.defineProperty(navigator, 'share', { configurable: true, value: async d => { if (abbruch) throw new DOMException('weg', 'AbortError'); geteilt.push(d.files[0]); } });
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true }); Object.defineProperty(navigator, 'share', { configurable: true, value: async d => { if (abbruch) throw new DOMException('weg', 'AbortError'); geteilt.push(d.files); } });
     try {
-      FK.GRENZE = 1; await tippe('#senden'); await bis(() => knoepfe().length === 2, 'zwei Pakete'); passt('Zwei Pakete'); ok(sicht('#wege') && /iCloud Drive/.test($('#wege').textContent) && /Internet/.test($('#wege').textContent), 'Hinweis zu iCloud fehlt');
-      abbruch = true; knoepfe()[0].click(); await warte(200); ok(await gesendet() === 'false,false', 'Abbruch als gesendet vermerkt'); abbruch = false;
-      knoepfe()[0].click(); await bis(async () => await gesendet() === 'true,false', 'erster vermerkt'); ok(/Fund-01/.test(geteilt[0].name), geteilt[0].name); ok(/noch einmal/i.test(knoepfe()[0].textContent), knoepfe()[0].textContent);
-      await tippe('#sendenZurueck'); await bis(() => $$('#fundListe .fund').length === 2, 'Liste'); ok(/gesendet/.test($$('#fundListe .fund')[1].textContent) && !/gesendet/.test($$('#fundListe .fund')[0].textContent), 'Vermerk in der Liste');
+      FK.GRENZE = 1; await tippe('#senden'); await bis(() => knoepfe().length === 2 && haken().length === 2, 'zwei Pakete'); passt('Zwei Pakete'); ok(sicht('#wege') && /iCloud Drive/.test($('#wege').textContent) && /Internet/.test($('#wege').textContent), 'Hinweis zu iCloud fehlt');
+      abbruch = true; knoepfe()[0].click(); await warte(200); abbruch = false;
+      knoepfe()[0].click(); await bis(() => geteilt.length === 1, 'geteilt'); await warte(300); ok(await da() === 'false,false', 'Senden allein gilt schon als angekommen'); ok(!/gesendet/i.test($('#paketListe').textContent + $('#packStand').textContent), 'behauptet „gesendet“'); ok(/Fund-01/.test(geteilt[0][0].name), geteilt[0][0].name);
+      await tippe('#inICloud'); await bis(() => geteilt.length === 2, 'iCloud'); await warte(200); ok(geteilt[1].length === 1 && /Fund-01-bis-02/.test(geteilt[1][0].name) && geteilt[1][0].size > geteilt[0][0].size, 'iCloud: nicht eine Datei mit allem'); ok(await da() === 'false,false', 'iCloud gilt schon als angekommen');
+      await tippe('#allesDa'); await bis(async () => await da() === 'true,true' && haken().every(h => h.getAttribute('aria-pressed') === 'true'), 'alles bestätigt'); await tippe('#allesDa'); await bis(async () => await da() === 'false,false' && haken().every(h => h.getAttribute('aria-pressed') === 'false'), 'alles zurück');
+      haken()[0].click(); await bis(async () => await da() === 'true,false' && haken()[0].getAttribute('aria-pressed') === 'true', 'bestätigt'); haken()[0].click(); await bis(async () => await da() === 'false,false', 'zurückgenommen'); haken()[0].click(); await bis(async () => await da() === 'true,false', 'wieder bestätigt');
+      await tippe('#sendenZurueck'); await bis(() => $$('#fundListe .fund').length === 2, 'Liste'); ok(/auf dem Mac/.test($$('#fundListe .fund')[1].textContent) && !/auf dem Mac/.test($$('#fundListe .fund')[0].textContent), 'Vermerk in der Liste');
       await tippe('#besuchZurueck'); await bis(() => /zum Teil/.test($('.stempel')?.textContent), 'Stempel'); ok(sicht('#erinnerung'), 'Erinnerung fehlt'); await tippe('.besuchKarte');
-      await tippe('#senden'); await bis(() => knoepfe().length === 1, 'nur der offene'); knoepfe()[0].click(); await bis(async () => await gesendet() === 'true,true', 'zweiter vermerkt'); ok(geteilt[0].name !== geteilt[1].name, 'gleiche Dateinamen');
-      await tippe('#sendenZurueck'); await tippe('#besuchZurueck'); await bis(() => $('.stempel')?.textContent === 'gesendet', 'Stempel gesendet'); ok(!sicht('#erinnerung'), 'Erinnerung trotz gesendet'); await tippe('.besuchKarte');
-      await tippe('#senden'); await bis(() => sicht('#allesNochmal'), 'Alles noch einmal'); ok(!knoepfe().length && /schon gesendet/.test($('#packStand').textContent), $('#packStand').textContent); passt('Alles gesendet'); await tippe('#allesNochmal'); await bis(() => knoepfe().length === 2, 'wieder zwei'); geteilt = []; const mehr = navigator.share; Object.defineProperty(navigator, 'share', { configurable: true, value: async d => { geteilt = d.files; } }); await tippe('#alleAufEinmal'); await bis(() => geteilt.length === 2 && knoepfe().every(k => /Übergeben/.test(k.textContent)), 'alle auf einmal'); Object.defineProperty(navigator, 'share', { configurable: true, value: mehr }); await tippe('#sendenZurueck');
-      await bis(() => $$('#fundListe .fund').length === 2, 'Liste'); $$('#fundListe .fund')[1].click(); for (let i = 0; i < 2; i++) { await tippe('#klaeren'); await warte(150); } ok(await gesendet() === 'false,true', 'Änderung nicht bemerkt: ' + await gesendet()); await tippe('#fundZurueck');
+      await tippe('#senden'); await bis(() => knoepfe().length === 1, 'nur der offene'); haken()[0].click(); await bis(async () => await da() === 'true,true', 'zweiter');
+      await tippe('#sendenZurueck'); await tippe('#besuchZurueck'); await bis(() => $('.stempel')?.textContent === 'auf dem Mac', 'Stempel fertig'); ok(!sicht('#erinnerung'), 'Erinnerung zu viel'); await tippe('.besuchKarte');
+      await tippe('#senden'); await bis(() => sicht('#allesNochmal'), 'Alles noch einmal'); ok(!knoepfe().length && /auf dem Mac/.test($('#packStand').textContent), $('#packStand').textContent); passt('Alles da'); await tippe('#allesNochmal'); await bis(() => knoepfe().length === 2, 'wieder zwei'); await tippe('#sendenZurueck');
+      await bis(() => $$('#fundListe .fund').length === 2, 'Liste'); $$('#fundListe .fund')[1].click(); for (let i = 0; i < 2; i++) { await tippe('#klaeren'); await warte(150); } ok(await da() === 'false,true', 'Änderung nicht bemerkt: ' + await da()); await tippe('#fundZurueck');
     } finally { FK.GRENZE = g; delete navigator.canShare; delete navigator.share; }
   });
-  await test('Besuche aus älteren Fassungen behalten ihren Sendestand', async () => {
-    for (const [id, x] of [['alt1', { gesendet: 5, geaendert: 4 }], ['alt2', { gesendet: 5, geaendert: 6 }]]) { await FK.S.put('besuche', { id, name: id, zeit: 1, ...x }); await FK.S.put('funde', { id: id + 'f', besuch: id, nr: 1, zeit: 1, name: '' }); }
-    await FK.umstellen(); const a = await FK.S.get('funde', 'alt1f'), b = await FK.S.get('funde', 'alt2f'); await FK.S.besuchWeg('alt1'); await FK.S.besuchWeg('alt2'); ok(a.gesendet && !b.gesendet, JSON.stringify([a, b]));
+  await test('Alte Vermerke „gesendet“ aus 0.4 zählen nicht als angekommen', async () => {
+    await FK.S.put('besuche', { id: 'alt', name: 'alt', zeit: 1, gesendet: 9e15, jeFund: true }); await FK.S.put('funde', { id: 'altf', besuch: 'alt', nr: 1, zeit: 1, name: '', gesendet: 9e15 });
+    try { await tippe('#besuchZurueck'); await bis(() => $$('.besuchKarte').length === 2, 'zwei Besuche'); const k = $$('.besuchKarte').find(x => /alt/.test(x.textContent)); ok(/nur hier/.test(k.textContent), k.textContent); } finally { await FK.S.besuchWeg('alt'); }
+    $$('.besuchKarte').find(x => !/^alt/.test(x.textContent)).click(); await bis(() => sicht('#senden'), 'Besuch');
   });
   await test('Start erinnert an nicht gesendete Besuche, Mikrofon umschaltbar', async () => {
     await tippe('#besuchZurueck'); await bis(() => sicht('#erinnerung'), 'Erinnerung'); passt('Start mit Besuch');
@@ -149,8 +153,23 @@
     ok(FK.strom().getAudioTracks()[0].getSettings().echoCancellation === false, 'Einstellung kommt nicht an'); await warte(300); await tippe('#fertig'); await bis(() => $$('#fundListe .fund').length === 3, 'dritter Fund');
     await tippe('#besuchZurueck'); await tippe('#mikrofon'); ok(FK.verstaerkt() === true, 'nicht zurück'); await tippe('.besuchKarte'); await bis(() => sicht('#besuchLoeschen'), 'Besuch');
   });
+  const wische = (k, dx, dy = 0) => { const r = k.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + 20, z = (t, i) => k.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, pointerType: 'touch', clientX: x + dx * i, clientY: y + dy * i })); z('pointerdown', 0); for (let i = 1; i <= 5; i++) z('pointermove', i / 5); z('pointerup', 1); if (Math.abs(dy) < 10) k.click(); };
+  const wegKnopf = () => $$('.wischWeg').find(x => getComputedStyle(x).visibility === 'visible');
+  await test('Wischen zeigt „Löschen“, erst das Antippen löscht den Fund', async () => {
+    await bis(() => $$('#fundListe .fund').length === 3, 'drei Funde'); const v = (await alle('funde')).length, k = $('#fundListe .fund'); ok(!wegKnopf(), 'Löschen schon sichtbar');
+    wische(k, 10, 90); await warte(300); ok(!wegKnopf(), 'Rollen öffnet Löschen'); wische(k, -25); await warte(300); wische(k, 120); await warte(300); ok(!wegKnopf() && sicht('#besuch'), 'kleiner oder falscher Wisch zählt');
+    for (const dx of [-120, -200]) { wische(k, dx); await bis(wegKnopf, 'Löschen nach ' + dx); await warte(300); ok(sicht('#besuch') && (await alle('funde')).length === v, 'Wischen allein öffnet oder löscht'); const r = wegKnopf().getBoundingClientRect(), o = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); ok(o === wegKnopf() && r.width >= 48 && r.left >= 0 && r.right <= innerWidth, 'Löschen verdeckt'); k.click(); await bis(() => !wegKnopf(), 'zu'); ok(sicht('#besuch'), 'Antippen beim Schließen öffnet'); await warte(300); }
+    wische(k, -120); await bis(wegKnopf, 'Löschen'); wische($$('#fundListe .fund')[1], -120); await warte(300); ok($$('.wischWeg').filter(x => getComputedStyle(x).visibility === 'visible').length === 1, 'zwei offen'); wische(k, -120); await warte(300);
+    wegKnopf().click(); await bis(() => $$('#fundListe .fund').length === 2, 'weg'); const f = await alle('funde'); ok(f.length === v - 1, 'nicht gelöscht'); ok((await alle('ton')).every(t => f.some(x => x.id === t.fund)), 'Ton übrig');
+    $('#fundListe .fund').click(); await bis(() => sicht('#fundName'), 'Fund öffnet sich noch'); await tippe('#fundZurueck');
+  });
+  await test('Besuch wegwischen: nicht bestätigt fragt nach, bestätigt nicht', async () => {
+    await FK.S.put('besuche', { id: 'w', name: 'wisch', zeit: 1 }); await FK.S.put('funde', { id: 'wf', besuch: 'w', nr: 1, zeit: 1, name: '' }); await tippe('#besuchZurueck'); const karte = () => $$('.besuchKarte').find(x => /^wisch/.test(x.textContent)); await bis(karte, 'Karte');
+    wische(karte(), -120); (await bis(wegKnopf, 'Löschen')).click(); await bis(() => $('#frage').open, 'Frage'); ok(/noch nicht auf dem Mac/.test($('#frage').textContent), 'Warnung'); $('#frageNein').click(); await warte(200); ok((await alle('besuche')).length === 2, 'trotz Nein gelöscht');
+    await FK.S.put('funde', { id: 'wf', besuch: 'w', nr: 1, zeit: 1, name: '', angekommen: 5 }); wische(karte(), -120); (await bis(wegKnopf, 'Löschen')).click(); await bis(async () => (await alle('besuche')).length === 1, 'weg'); ok(!$('#frage').open && !(await alle('funde')).some(x => x.besuch === 'w'), 'Rest'); await tippe('.besuchKarte'); await bis(() => sicht('#besuchLoeschen'), 'Besuch');
+  });
   await test('Löschen fragt nach und warnt bei nicht gesendetem Besuch', async () => {
-    await tippe('#besuchLoeschen'); await bis(() => $('#frage').open, 'Frage'); ok(/noch nicht gesendet/i.test($('#frage').textContent), $('#frage').textContent); passt('Frage'); $('#frageNein').click(); await warte(200);
+    await tippe('#besuchLoeschen'); await bis(() => $('#frage').open, 'Frage'); ok(/noch nicht auf dem Mac/i.test($('#frage').textContent), $('#frage').textContent); passt('Frage'); $('#frageNein').click(); await warte(200);
     ok((await alle('besuche')).length === 1 && (await alle('fotos')).length === 3, 'trotz Nein gelöscht');
     await tippe('#besuchLoeschen'); await bis(() => $('#frage').open, 'Frage'); $('#frageJa').click(); await bis(async () => !(await alle('besuche')).length, 'weg');
     for (const s of ['funde', 'fotos', 'ton']) ok(!(await alle(s)).length, 'Reste in ' + s);

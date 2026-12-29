@@ -1,4 +1,4 @@
-# Fundkiste – Spec (Fassung 0.4, 29.12.2026)
+# Fundkiste – Spec (Fassung 0.5, 29.12.2026)
 
 **Ziel:** Bei einem Besuch Fotos, Briefe, Urkunden und Gegenstände aufnehmen und dabei reden. Fotos und Ton sind pro Fund eine feste Einheit und gehen am Ende als Paket per AirDrop an den Mac.
 
@@ -12,8 +12,9 @@
 - Zwei Kamerawege: Foto in der App (Ton läuft weiter) und „Beste Qualität“ (iPhone-Kamera, Ton pausiert solange).
 - Funde ansehen, ergänzen, benennen, als „Noch klären“ markieren, löschen.
 - Besuch senden: ZIP mit einem Ordner pro Fund (Fotos, Ton, fund.json). Pakete von etwa 40 MB, weil AirDrop bei großen Paketen hängt (Wunsch vom 29.12.2026). Ein Fund bleibt immer ganz, die Fotos bleiben unverändert.
-- Jeder Fund merkt sich, ob er übergeben ist. „Besuch senden“ zeigt nur, was noch fehlt oder sich geändert hat. „Alles noch einmal senden“ gibt es zusätzlich.
-- Zweiter Weg: alle Pakete auf einmal über „In Dateien sichern“ in iCloud Drive (Wunsch vom 29.12.2026), mit Hinweis, dass sie dann auch bei Apple liegen.
+- Ob ein Paket ankommt, kann die App nicht erkennen. Sie behauptet es deshalb nie selbst: Erst wenn der Nutzer am Mac nachgesehen hat und „Auf dem Mac angekommen“ antippt, gilt ein Fund als angekommen (Fehler in 0.4: „gesendet“ stand schon nach der Übergabe da). „Besuch senden“ zeigt nur, was noch fehlt oder sich geändert hat. „Alles noch einmal senden“ gibt es zusätzlich.
+- Eigener Knopf „In iCloud speichern“ (Wunsch vom 29.12.2026): der ganze offene Besuch als eine einzige Datei (erst über 400 MB mehrere), weil kleine Pakete nur für AirDrop nötig sind. Eine Web-App darf nicht selbst in iCloud schreiben, deshalb geht der Knopf über „In Dateien sichern“. Mit Hinweis, dass die Datei dann auch bei Apple liegt.
+- Funde und Besuche in den Listen durch Wischen löschen (Wunsch vom 29.12.2026): von rechts nach links wischen, dann rechts „Löschen“ antippen. In die andere Richtung passiert nichts. Bei Funden ist das Antippen die Bestätigung. Ein Besuch, der noch nicht auf dem Mac bestätigt ist, fragt zusätzlich nach.
 - Warnen, wenn 15 Sekunden lang kaum etwas zu hören ist. Mikrofon umschaltbar, Standard „verstärkt“ (im Vergleich am 29.12.2026 rund 30 dB lauter). Die Warnung hat für jede Einstellung ihre eigene Schwelle.
 - Letztes Foto klein neben dem Auslöser, antippen vergrößert, von dort löschbar.
 - „Rückseite“: gilt für das nächste Foto, danach wieder aus. Nachträglich änderbar.
@@ -25,7 +26,8 @@
 **Darf nie passieren**
 - Fotos, Ton oder Namen verlassen das iPhone, ohne dass „Senden“ angetippt wurde.
 - Ein Fund geht verloren, weil die App abstürzt oder ein Anruf kommt.
-- Etwas wird ohne Nachfrage gelöscht.
+- Etwas wird durch eine einzige Berührung gelöscht. Wischen allein löscht nie.
+- Die App sagt „angekommen“ oder „gesendet“, ohne dass es jemand bestätigt hat.
 - Die Aufnahme steht, und die App zeigt trotzdem „läuft“.
 - Bei „Nur Fotos“ hört das Mikrofon mit.
 - Eingaben werden als HTML ausgeführt.
@@ -40,8 +42,10 @@
 - „Nur Fotos“ speichert Fotos ohne Mikrofon und ohne Tonstücke, auch nach „Beste Qualität“ und nach einer Unterbrechung.
 - Rückseite und Art stehen in `fund.json`, die Rückseite nennt ihre Vorderseite.
 - Das Paket lässt sich fehlerfrei entpacken, jeder Fund hat seinen Ordner.
-- Nach einem übergebenen Paket sind genau dessen Funde als gesendet vermerkt, auch nach einem Neustart. Abgebrochenes Senden vermerkt nichts.
-- Wird ein gesendeter Fund geändert, gilt nur er wieder als offen.
+- Senden allein vermerkt nichts, auch nicht, wenn das Teilen-Fenster Erfolg meldet. „Auf dem Mac angekommen“ vermerkt genau die Funde des Pakets, auch nach einem Neustart, und lässt sich zurücknehmen.
+- Alte Vermerke „gesendet“ aus 0.4 zählen nicht.
+- Wird ein angekommener Fund geändert, gilt nur er wieder als offen.
+- Wischen zeigt „Löschen“, löscht aber nichts und öffnet den Eintrag nicht. Senkrechtes Rollen löst es nicht aus.
 - Löschen fragt nach, bei nicht gesendeten Besuchen mit eigener Warnung.
 - Ist der Speicher voll, erscheint eine deutliche Meldung.
 - Alles passt auf iPhone-Größen, Knöpfe mindestens 48 px.

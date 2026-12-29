@@ -18,6 +18,7 @@ Alte Fotos, Briefe, Urkunden und Gegenstände bei einem Besuch aufnehmen und dab
 Reines HTML und JavaScript ohne fremde Bibliotheken. Tests: `python3 tests/pruefen.py` (braucht Chrome). Regeln: `spec.md`. Schriften kommen aus dem iPhone, nichts wird nachgeladen.
 
 ## Änderungen
+- **0.5** (29.12.2026): Fehler behoben: „gesendet“ stand da, obwohl nichts angekommen war. „Auf dem Mac angekommen“ setzt jetzt nur noch der Mensch, alte Vermerke zählen nicht. Neu: Knopf „In iCloud speichern“ (eine Datei je Besuch). Funde und Besuche durch Wischen von rechts nach links löschen.
 - **0.4** (29.12.2026): Senden in kleinen Paketen von etwa 40 MB. Die App merkt sich je Fund, was übergeben ist, und packt nur noch Offenes. Alle Pakete auf einmal in iCloud Drive sichern.
 - **0.3** (29.12.2026): „Nur Fotos“: Funde ohne Tonaufnahme, das Mikrofon bleibt dabei aus.
 - **0.2.1** (29.12.2026): Mikrofon ist von Anfang an verstärkt, die Warnung bei leisem Ton passt zur Einstellung.

@@ -27,6 +27,7 @@
   const json = (name, x) => ({ name, zeit: Date.now(), blob: new Blob([JSON.stringify(x, null, 1)]) });
   /* Ergebnis: [{ name, blob }] , je Paket eine ZIP-Datei */
   FK.GRENZE = 40e6; /* AirDrop hängt bei großen Paketen */
+  FK.GRENZE_ICLOUD = 400e6;
   FK.packe = async (besuch, grenze = FK.GRENZE, stand = () => {}, nur = () => true) => {
     const alle = (await FK.S.alle('funde', 'besuch', besuch.id)).sort((a, b) => a.nr - b.nr), funde = alle.filter(nur), voll = [];
     const wurzel = [tag(besuch.zeit), sauber(besuch.name)].filter(Boolean).join('_');

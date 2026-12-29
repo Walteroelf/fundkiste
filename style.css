@@ -25,6 +25,14 @@ h1 { font-size: 21px; font-weight: 400; margin: 0; line-height: 1.2; }
 #besuchTitel, .hand { font-family: var(--hand); font-size: 23px; line-height: 1.2; }
 .hand { display: block; font-size: 21px; }
 .klein { font-size: 14px; color: var(--leise); margin: 0; }
+.paketBlock { display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; }
+.oder { margin: 8px 0 0; }
+.wisch { position: relative; overflow: hidden; }
+.wisch > .fund, .wisch > .besuchKarte { position: relative; touch-action: pan-y; transition: transform .2s; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.wisch.zieht > * { transition: none; }
+.wischWeg { position: absolute; top: 0; right: 0; bottom: 0; width: 104px; border: 0; background: var(--ziegel); color: #FFF6E6; visibility: hidden; }
+.wisch.offen .wischWeg, .wisch.zieht .wischWeg { visibility: visible; }
+.wisch img { -webkit-user-drag: none; pointer-events: none; }
 #wege p { margin: 0 0 6px; } #wege p:last-child { margin: 0; }
 .hinweis { margin: 0; padding: 12px 14px; background: var(--karte); border: 1px solid var(--kante); border-left: 6px solid var(--ziegel); }
 input[type=text] { width: 100%; min-height: 56px; padding: 0 12px; font-family: var(--hand); font-size: 22px; border: 1px solid var(--rand); border-radius: 0; background: var(--karte); }
@@ -87,4 +95,4 @@ dialog { width: min(420px, calc(100vw - 24px)); max-width: none; padding: 18px; 
 dialog::backdrop { background: rgb(43 38 32 / .7); }
 dialog p { margin: 0 0 14px; white-space: pre-line; } dialog .knopf { width: 100%; margin-top: 10px; }
 #lupe img { display: block; width: 100%; max-height: 62vh; object-fit: contain; background: #2B2620; } #lupe p { margin: 10px 0 0; text-align: center; }
-@media (prefers-reduced-motion: reduce) { #blitz.an { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #blitz.an { animation: none; } .wisch > * { transition: none !important; } }
