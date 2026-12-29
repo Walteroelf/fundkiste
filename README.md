@@ -6,7 +6,7 @@ Alte Fotos, Briefe, Urkunden und Gegenstände bei einem Besuch aufnehmen und dab
 
 ## So geht’s
 1. Adresse in Safari öffnen, „Teilen“, „Zum Home-Bildschirm“. Danach nur noch von dort öffnen, einmal mit Internet, bis „Bereit für offline“ dasteht.
-2. „Neuer Besuch“, dann für jedes Stück „Neuer Fund“: reden, fotografieren, „Fertig“.
+2. „Neuer Besuch“, dann für jedes Stück „Neuer Fund“: reden, fotografieren, „Fertig“. Ohne Ton geht es mit „Nur Fotos“, ohne Bild mit „Nur erzählen“.
 3. Am Ende „Besuch senden“ und AirDrop wählen. Erst löschen, wenn das Paket auf dem Mac liegt.
 
 ## Datenschutz
@@ -18,6 +18,7 @@ Alte Fotos, Briefe, Urkunden und Gegenstände bei einem Besuch aufnehmen und dab
 Reines HTML und JavaScript ohne fremde Bibliotheken. Tests: `python3 tests/pruefen.py` (braucht Chrome). Regeln: `spec.md`. Schriften kommen aus dem iPhone, nichts wird nachgeladen.
 
 ## Änderungen
+- **0.3** (29.12.2026): „Nur Fotos“: Funde ohne Tonaufnahme, das Mikrofon bleibt dabei aus.
 - **0.2.1** (29.12.2026): Mikrofon ist von Anfang an verstärkt, die Warnung bei leisem Ton passt zur Einstellung.
 - **0.2** (29.12.2026): Aussehen wie ein alter Karteikasten. Warnung bei leisem Ton, Mikrofon normal oder verstärkt, letztes Foto groß ansehen, Rückseite markieren, Art des Funds, Erinnerung ans Senden.
 - **0.1.1** (29.12.2026): Offline-Anzeige robuster, eigener Test für den Start ohne Internet.

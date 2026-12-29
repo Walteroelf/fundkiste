@@ -50,6 +50,7 @@ label { margin-bottom: -8px; }
 #fundFotos figcaption { font-size: 14px; color: var(--leise); margin: 6px 0; text-align: center; }
 #fundFotos .knopf { width: 100%; min-height: 48px; padding: 0 4px; margin-bottom: 6px; }
 #fundTon { display: flex; flex-direction: column; gap: 8px; } #fundTon audio { width: 100%; height: 48px; }
+.paar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .paar .knopf { padding: 6px 8px; }
 #besuchFuss { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
 
 .arten { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }

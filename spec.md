@@ -1,4 +1,4 @@
-# Fundkiste – Spec (Fassung 0.2.1, 29.12.2026)
+# Fundkiste – Spec (Fassung 0.3, 29.12.2026)
 
 **Ziel:** Bei einem Besuch Fotos, Briefe, Urkunden und Gegenstände aufnehmen und dabei reden. Fotos und Ton sind pro Fund eine feste Einheit und gehen am Ende als Paket per AirDrop an den Mac.
 
@@ -8,6 +8,7 @@
 - Besuch anlegen, darin beliebig viele Funde.
 - „Neuer Fund“: Ton läuft sofort, Kamera ist offen, Fotos auf demselben Bildschirm. „Fertig“ schließt den Fund.
 - „Nur erzählen“: Ton ohne Kamera.
+- „Nur Fotos“: Kamera ohne Ton (Wunsch vom 29.12.2026). Das Mikrofon bleibt dabei ganz aus, die Anzeige sagt „Ohne Ton“. Ein Fund lässt sich später mit oder ohne Ton ergänzen.
 - Zwei Kamerawege: Foto in der App (Ton läuft weiter) und „Beste Qualität“ (iPhone-Kamera, Ton pausiert solange).
 - Funde ansehen, ergänzen, benennen, als „Noch klären“ markieren, löschen.
 - Besuch senden: ZIP mit einem Ordner pro Fund (Fotos, Ton, fund.json). Große Besuche in mehreren Paketen.
@@ -24,6 +25,7 @@
 - Ein Fund geht verloren, weil die App abstürzt oder ein Anruf kommt.
 - Etwas wird ohne Nachfrage gelöscht.
 - Die Aufnahme steht, und die App zeigt trotzdem „läuft“.
+- Bei „Nur Fotos“ hört das Mikrofon mit.
 - Eingaben werden als HTML ausgeführt.
 - Familiennamen oder Funde liegen im öffentlichen Repo.
 
@@ -33,6 +35,7 @@
 - Bricht der Ton ab, beginnt eine neue Aufnahme im selben Fund.
 - Foto aus „Beste Qualität“ wird unverändert gespeichert, danach läuft der Ton wieder.
 - Die Warnung kommt bei leisem Ton und verschwindet, sobald jemand spricht.
+- „Nur Fotos“ speichert Fotos ohne Mikrofon und ohne Tonstücke, auch nach „Beste Qualität“ und nach einer Unterbrechung.
 - Rückseite und Art stehen in `fund.json`, die Rückseite nennt ihre Vorderseite.
 - Das Paket lässt sich fehlerfrei entpacken, jeder Fund hat seinen Ordner.
 - Löschen fragt nach, bei nicht gesendeten Besuchen mit eigener Warnung.

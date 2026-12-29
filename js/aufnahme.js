@@ -2,23 +2,24 @@
 /* Ton und Kamera. Der Ton wird alle zwei Sekunden gespeichert, damit bei einem Absturz fast nichts fehlt. */
 (() => {
   const $ = s => document.querySelector(s), S = FK.S;
-  let strom, rek, wache, ac, messer, beginn = 0, fund, mitKamera, aktiv = false, pause = false, kameras = [], kamera = '', arbeit = Promise.resolve(), neustart, uhr;
+  let strom, rek, wache, ac, messer, beginn = 0, fund, mitKamera, mitTon = true, aktiv = false, pause = false, kameras = [], kamera = '', arbeit = Promise.resolve(), neustart, uhr;
   FK.strom = () => strom; FK.nimmtAuf = () => aktiv;
 
   const lage = (l, text) => { const e = $('#lage'); e.dataset.lage = l; e.textContent = text; };
   const min = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const ton = () => strom && strom.getAudioTracks()[0];
-  const lebt = () => { const t = ton(); return !!(t && t.readyState === 'live' && !t.muted && rek && rek.state === 'recording'); };
+  /* Bei „Nur Fotos“ wird das Mikrofon gar nicht erst geöffnet, dann zählt nur die Kamera. */
+  const lebt = () => { if (!mitTon) { const v = strom && strom.getVideoTracks()[0]; return !!(v && v.readyState === 'live'); } const t = ton(); return !!(t && t.readyState === 'live' && !t.muted && rek && rek.state === 'recording'); };
   /* Lautstärke in Dezibel. Gemessen am iPhone: normal Sprache um -58, Stille -87; verstärkt Sprache um -27, Stille -60. */
   FK.LEISE_NACH = 75; const stufe = () => FK.verstaerkt() ? { leise: -48, von: -62, bis: -18 } : { leise: -66, von: -82, bis: -42 }; let verlauf = [];
   FK.zuLeise = (werte, noetig) => werte.length >= noetig && werte.slice(-noetig).every(w => w < stufe().leise);
   FK.pegelDb = () => { if (!messer) return NaN; const d = new Float32Array(messer.fftSize); messer.getFloatTimeDomainData(d); return Math.max(-100, 10 * Math.log10(d.reduce((s, x) => s + x * x, 0) / d.length + 1e-10)); };
   FK.verstaerkt = neu => { if (neu !== undefined) try { localStorage.setItem('mikrofon', neu ? 'verstaerkt' : 'normal'); } catch {} try { return localStorage.getItem('mikrofon') !== 'normal'; } catch { return true; } };
-  const zeig = () => { if (!aktiv) return; if (lebt()) lage('laeuft', 'Ton läuft ' + min((Date.now() - beginn) / 1000)); else lage('steht', pause ? 'Ton pausiert' : 'Ton steht'); };
+  const zeig = () => { if (!aktiv) return; if (!mitTon) lage(lebt() || pause ? 'ohne' : 'steht', lebt() || pause ? 'Ohne Ton' : 'Kamera steht'); else if (lebt()) lage('laeuft', 'Ton läuft ' + min((Date.now() - beginn) / 1000)); else lage('steht', pause ? 'Ton pausiert' : 'Ton steht'); };
 
   async function oeffne() {
     const video = !mitKamera ? false : { ...(kamera ? { deviceId: { exact: kamera } } : { facingMode: { ideal: 'environment' } }), width: { ideal: 4032 }, height: { ideal: 3024 } };
-    const v = FK.verstaerkt(), audio = { echoCancellation: v, noiseSuppression: v, autoGainControl: true };
+    const v = FK.verstaerkt(), audio = mitTon && { echoCancellation: v, noiseSuppression: v, autoGainControl: true };
     try { strom = await navigator.mediaDevices.getUserMedia({ audio, video }); }
     catch (e) { if (!kamera) throw e; kamera = ''; strom = await navigator.mediaDevices.getUserMedia({ audio, video: { facingMode: { ideal: 'environment' } } }); }
     if (mitKamera) {
@@ -45,23 +46,24 @@
     if (strom) { strom.getTracks().forEach(t => { t.onended = null; t.stop(); }); strom = null; } $('#bild').srcObject = null;
   }
   const bleibWach = async () => { try { wache = await navigator.wakeLock.request('screen'); } catch {} };
-  const starte = async () => { await oeffne(); starteTon(); };
+  const starte = async () => { await oeffne(); if (mitTon) starteTon(); else { strom.getVideoTracks()[0].onended = () => FK.nachsehen(); zeig(); } };
+  const stehtText = () => (mitTon ? 'Der Ton' : 'Die Kamera') + ' steht. Tippe auf „Fertig“ und öffne den Fund mit „Ergänzen“ neu.';
 
-  FK.beginne = async (f, kameraAn) => {
-    fund = f; mitKamera = kameraAn; aktiv = true; pause = false; lage('aus', 'Startet …');
+  FK.beginne = async (f, kameraAn, tonAn = true) => {
+    fund = f; mitKamera = kameraAn; mitTon = tonAn; $('#pegel').hidden = !tonAn; aktiv = true; pause = false; lage('aus', 'Startet …');
     for (const s of ['#bild', '#arten', '#kameraReihe', '#kameraReihe2']) $(s).hidden = !kameraAn; $('#leise').hidden = true; rueck(false); $('#zuhoeren').hidden = kameraAn;
     try { await starte(); } catch (e) { await halt(); aktiv = false; throw e; }
     bleibWach(); clearInterval(uhr);
-    uhr = setInterval(() => { zeig(); const db = lebt() ? FK.pegelDb() : NaN;
+    uhr = setInterval(() => { zeig(); const db = mitTon && lebt() ? FK.pegelDb() : NaN;
       if (Number.isFinite(db)) { verlauf.push(db); if (verlauf.length > 400) verlauf.splice(0, 200); } $('#pegel').value = Number.isFinite(db) ? Math.max(0, Math.min(1, (db - stufe().von) / (stufe().bis - stufe().von))) : 0;
-      $('#leise').hidden = !lebt() || !FK.zuLeise(verlauf, FK.LEISE_NACH);
+      $('#leise').hidden = !mitTon || !lebt() || !FK.zuLeise(verlauf, FK.LEISE_NACH);
     }, 200);
   };
   FK.beende = async () => { await fotoLauf.catch(() => {}); aktiv = false; clearInterval(uhr); if (neustart) await neustart.catch(() => {}); await halt(); await arbeit; try { wache && wache.release(); } catch {} wache = null; lage('aus', ''); };
   /* Steht der Ton, obwohl er laufen sollte, beginnt im selben Fund eine neue Aufnahme. */
   FK.nachsehen = () => {
     if (!aktiv || pause || neustart || lebt()) return neustart || Promise.resolve(); zeig();
-    neustart = (async () => { try { await halt(); if (aktiv) { await starte(); FK.melde('Der Ton war unterbrochen und läuft jetzt wieder.'); } } catch { zeig(); FK.melde('Der Ton steht. Tippe auf „Fertig“ und öffne den Fund mit „Ergänzen“ neu.'); } })();
+    neustart = (async () => { try { await halt(); if (aktiv) { await starte(); FK.melde((mitTon ? 'Der Ton' : 'Die Kamera') + ' war unterbrochen und läuft jetzt wieder.'); } } catch { zeig(); FK.melde(stehtText()); } })();
     return neustart.finally(() => { neustart = null; });
   };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && aktiv && !pause) { bleibWach(); setTimeout(FK.nachsehen, 1200); } });
@@ -94,7 +96,7 @@
   FK.besteQualitaetStart = async () => { pause = true; zeig(); await halt(); zeig(); };
   FK.besteQualitaetEnde = async datei => {
     if (datei) await sichere(datei, Date.now(), 'iphone');
-    if (!pause) return; pause = false; if (aktiv && !lebt()) { try { await halt(); await starte(); } catch { zeig(); FK.melde('Der Ton steht. Tippe auf „Fertig“ und öffne den Fund mit „Ergänzen“ neu.'); } }
+    if (!pause) return; pause = false; if (aktiv && !lebt()) { try { await halt(); await starte(); } catch { zeig(); FK.melde(stehtText()); } }
   };
   FK.objektiv = async () => {
     const jetzt = strom && strom.getVideoTracks()[0].getSettings().deviceId, i = kameras.findIndex(k => k.deviceId === jetzt), k = kameras[(i + 1) % kameras.length]; if (!k) return;

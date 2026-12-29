@@ -98,6 +98,23 @@
     await tippe('#nurErzaehlen'); await bis(() => $('#lage').dataset.lage === 'laeuft', 'Aufnahme'); ok(!FK.strom().getVideoTracks().length && !sicht('#ausloeser'), 'Kamera an'); passt('Erzählen');
     await warte(2600); await tippe('#fertig'); await bis(() => $$('#fundListe .fund').length === 2, 'zweiter Fund');
   });
+  await test('Nur Fotos: Mikrofon bleibt aus, auch nach „Beste Qualität“ und Unterbrechung', async () => {
+    const v = (await alle('ton')).length, stumm = () => FK.strom() && FK.strom().getVideoTracks().length === 1 && !FK.strom().getAudioTracks().length;
+    await tippe('#nurFotos'); await bis(() => $('#lage').dataset.lage === 'ohne' && stumm() && $('#bild').videoWidth > 0, 'Kamera ohne Ton'); ok($('#lage').textContent === 'Ohne Ton', $('#lage').textContent); ok(!sicht('#pegel'), 'Pegel sichtbar'); await warte(300); passt('Nur Fotos');
+    await tippe('#ausloeser'); await bis(async () => (await alle('fotos')).length === 4, 'Foto 1');
+    await FK.besteQualitaetStart(); const dt = new DataTransfer(); dt.items.add(new File([await (await fetch('icons/icon-180.png')).blob()], 'IMG_2.png', { type: 'image/png' })); $('#besteDatei').files = dt.files; $('#besteDatei').dispatchEvent(new Event('change'));
+    await bis(async () => (await alle('fotos')).length === 5, 'Foto 2'); await bis(stumm, 'Kamera wieder an, ohne Ton');
+    const alt = FK.strom(); alt.getVideoTracks()[0].stop(); await FK.nachsehen(); ok(FK.strom() !== alt && stumm() && FK.strom().getVideoTracks()[0].readyState === 'live', 'Kamera nach Unterbrechung'); ok(!/Ton/.test($('#meldung').textContent), $('#meldung').textContent);
+    await warte(2300); ok(!sicht('#leise'), 'Warnung zu leisem Ton'); await tippe('#fertig'); await bis(() => $$('#fundListe .fund').length === 3, 'dritter Fund');
+    ok((await alle('ton')).length === v, 'Ton gespeichert'); ok(/2 Fotos, ohne Ton/.test($('#fundListe .fund').textContent), $('#fundListe .fund').textContent); passt('Besuch mit Nur Fotos');
+    const p = await FK.packe((await alle('besuche'))[0]); ok(/"ton": \[\]/.test(await p[0].text()), 'Paket');
+  });
+  await test('Fund ohne Ton ergänzen, mit und ohne Mikrofon', async () => {
+    const fund = async () => (await alle('funde')).sort((a, b) => b.nr - a.nr)[0], toene = async () => { const id = (await fund()).id; return (await alle('ton')).filter(t => t.fund === id).length; };
+    await tippe('#fundListe .fund'); await tippe('#ergaenzenFotos'); await bis(() => $('#lage').dataset.lage === 'ohne', 'ohne Ton'); await tippe('#ausloeser'); await bis(async () => (await alle('fotos')).length === 6, 'Foto'); await tippe('#fertig'); ok(await toene() === 0, 'Ton trotz „Nur Fotos“');
+    await tippe('#fundListe .fund'); passt('Fund ohne Ton'); await tippe('#ergaenzen'); await bis(() => $('#lage').dataset.lage === 'laeuft' && sicht('#pegel'), 'mit Ton'); await warte(2300); await tippe('#fertig'); await bis(async () => await toene() > 0, 'Ton ergänzt');
+    await tippe('#fundListe .fund'); await tippe('#fundLoeschen'); await bis(() => $('#frage').open, 'Frage'); $('#frageJa').click(); await bis(() => $$('#fundListe .fund').length === 2, 'gelöscht'); ok((await alle('fotos')).length === 3, 'Fotos übrig');
+  });
   await test('Große Besuche werden aufgeteilt, kein Fund zerrissen oder vergessen', async () => {
     const p = FK.pakete([{ i: 1, g: 90 }, { i: 2, g: 90 }, { i: 3, g: 500 }, { i: 4, g: 10 }], 200, x => x.g);
     ok(JSON.stringify(p.map(x => x.map(y => y.i))) === '[[1,2],[3],[4]]', JSON.stringify(p)); ok(FK.pakete([], 200, x => x.g).length === 0, 'leer');
