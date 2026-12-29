@@ -1,0 +1,87 @@
+'use strict';
+FK.FASSUNG = '0.1';
+(() => {
+  const $ = s => document.querySelector(s), S = FK.S; let besuch, fund, meldeUhr, adressen = [];
+  const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
+  const url = b => { const u = URL.createObjectURL(b); adressen.push(u); return u; };
+  const seite = id => { for (const m of document.querySelectorAll('main')) m.hidden = m.id !== id; adressen.forEach(u => URL.revokeObjectURL(u)); adressen = []; for (const l of ['#fundListe', '#fundFotos', '#fundTon', '#paketListe']) $(l).replaceChildren(); scrollTo(0, 0); };
+  const tag = t => new Date(t).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
+  const anz = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
+  const nachZeit = (a, b) => a.zeit - b.zeit;
+  const vorschau = (img, blob) => { img.src = url(blob); img.alt = ''; img.loading = 'lazy'; };
+  FK.melde = t => { $('#meldung').textContent = t; $('#meldung').hidden = false; clearTimeout(meldeUhr); meldeUhr = setTimeout(() => { $('#meldung').hidden = true; }, 7000); };
+  $('#meldung').onclick = () => { $('#meldung').hidden = true; };
+  const an = (id, f) => { const k = $(id); k.onclick = async () => { if (k.dataset.beschaeftigt) return; k.dataset.beschaeftigt = 1; try { await f(); } catch (e) { console.error(e); FK.melde('Das hat nicht geklappt: ' + (e.message || e)); } finally { delete k.dataset.beschaeftigt; } }; };
+  const frage = text => new Promise(res => { $('#frageText').textContent = text; const d = $('#frage'), zu = a => { d.onclose = null; d.close(); res(a); }; $('#frageJa').onclick = () => zu(true); $('#frageNein').onclick = () => zu(false); d.onclose = () => res(false); d.showModal(); });
+  const geaendert = async () => { besuch.geaendert = Date.now(); await S.put('besuche', besuch); };
+  const gesendet = b => b.gesendet && b.gesendet >= (b.geaendert || 0);
+
+  async function zeigStart() {
+    seite('start'); const l = $('#besuchListe'); l.replaceChildren();
+    for (const b of (await S.alle('besuche')).sort((a, c) => c.zeit - a.zeit)) {
+      const n = (await S.alle('funde', 'besuch', b.id)).length, k = el('button', 'besuchKarte'), d = el('div'); d.append(b.name, el('small', '', `${tag(b.zeit)}, ${anz(n, 'Fund', 'Funde')}, ${gesendet(b) ? 'gesendet' : 'noch nicht gesendet'}`)); k.append(d); k.onclick = () => { besuch = b; zeigBesuch(); }; l.append(k);
+    }
+  }
+  async function zeigBesuch() {
+    seite('besuch'); $('#besuchTitel').textContent = besuch.name; const funde = (await S.alle('funde', 'besuch', besuch.id)).sort((a, b) => b.nr - a.nr), karten = [];
+    for (const f of funde) {
+      const fotos = (await S.alle('fotos', 'fund', f.id)).sort(nachZeit), sek = (await S.aufnahmen(f.id)).reduce((s, t) => s + (t.ende - t.start) / 1000, 0), k = el('button', 'fund'), d = el('div'); let i;
+      if (fotos.length) { i = el('img'); vorschau(i, fotos[0].blob); } else i = el('span', 'leer', 'Ton');
+      d.append(`Fund ${f.nr}${f.name ? ': ' + f.name : ''}`, el('small', '', `${anz(fotos.length, 'Foto', 'Fotos')}, Ton ${Math.floor(sek / 60)}:${String(Math.round(sek % 60)).padStart(2, '0')}`)); if (f.klaeren) d.append(el('span', 'marke', 'Noch klären'));
+      k.append(i, d); k.onclick = () => { fund = f; zeigFund(); }; karten.push(k);
+    }
+    $('#fundListe').replaceChildren(...karten); $('#senden').disabled = !funde.length;
+  }
+  async function zeigFund() {
+    seite('fund'); $('#fundTitel').textContent = 'Fund ' + fund.nr; $('#fundName').value = fund.name || ''; $('#klaeren').setAttribute('aria-pressed', !!fund.klaeren);
+    const fotos = (await S.alle('fotos', 'fund', fund.id)).sort(nachZeit), weg = { foto: 'in der App', iphone: 'iPhone-Kamera', videobild: 'nur Videobild' };
+    $('#fundFotos').replaceChildren(...fotos.map((f, i) => { const g = el('figure'), b = el('img'), x = el('button', 'knopf leise', 'Löschen'); vorschau(b, f.blob); b.alt = 'Foto ' + (i + 1);
+      x.onclick = async () => { if (await frage(`Foto ${i + 1} löschen?`)) { await S.del('fotos', f.id); await geaendert(); zeigFund(); } };
+      g.append(b, el('figcaption', '', `${f.breite} × ${f.hoehe}, ${weg[f.weg]}`), x); return g; }));
+    $('#fundTon').replaceChildren(...(await S.aufnahmen(fund.id)).map(t => { const a = el('audio'); a.controls = true; a.preload = 'metadata'; a.src = url(t.blob); return a; }));
+  }
+  FK.zaehle = async () => { $('#zahlFotos').textContent = anz((await S.alle('fotos', 'fund', fund.id)).length, 'Foto', 'Fotos') + ' in diesem Fund'; };
+
+  async function nimmAuf(kamera, neu) {
+    if (neu) { const nr = Math.max(besuch.letzteNr || 0, 0) + 1; fund = { id: S.id(), besuch: besuch.id, nr, zeit: Date.now(), name: '', klaeren: false }; besuch.letzteNr = nr; await S.put('funde', fund); }
+    await geaendert(); seite('aufnahme'); $('#aufTitel').textContent = 'Fund ' + fund.nr; $('#zahlFotos').textContent = ''; if (kamera) await FK.zaehle();
+    try { await FK.beginne(fund, kamera); }
+    catch (e) { await raeumLeerenFund(); await zeigBesuch(); FK.melde(e.name === 'NotAllowedError' ? 'Kamera oder Mikrofon ist nicht erlaubt. App schließen, neu öffnen und „Erlauben“ antippen.' : 'Kamera oder Mikrofon startet nicht: ' + (e.message || e.name)); }
+  }
+  async function raeumLeerenFund() { if (!(await S.alle('fotos', 'fund', fund.id)).length && !(await S.alle('ton', 'fund', fund.id)).length) { if (besuch.letzteNr === fund.nr) { besuch.letzteNr--; await S.put('besuche', besuch); } await S.fundWeg(fund.id); } }
+
+  an('#neuerBesuch', () => { seite('anlegen'); $('#besuchName').value = ''; $('#besuchName').focus(); });
+  an('#anlegenZurueck', zeigStart); an('#besuchZurueck', zeigStart); an('#fundZurueck', async () => { await nameSichern(); await zeigBesuch(); }); an('#sendenZurueck', () => { FK.fertigePakete = null; return zeigBesuch(); });
+  an('#besuchAnlegen', async () => { const zeit = Date.now(); besuch = { id: S.id(), name: $('#besuchName').value.trim().slice(0, 80) || 'Besuch', zeit, geaendert: zeit }; await S.put('besuche', besuch); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); await zeigBesuch(); });
+  an('#neuerFund', () => nimmAuf(true, true)); an('#nurErzaehlen', () => nimmAuf(false, true)); an('#ergaenzen', async () => { await nameSichern(); await nimmAuf(true, false); });
+  an('#fertig', async () => { await FK.beende(); await geaendert(); await raeumLeerenFund(); await zeigBesuch(); });
+  an('#ausloeser', async () => { const k = $('#ausloeser'); k.disabled = true; try { await FK.foto(); } finally { k.disabled = false; } });
+  an('#objektiv', FK.objektiv);
+  /* iPhone-Kamera: Das Feld öffnet sich beim Antippen, der Ton wird davor sauber gespeichert. */
+  $('#besteDatei').onclick = () => { FK.besteQualitaetStart(); };
+  $('#besteDatei').onchange = async e => { const d = e.target.files[0]; await FK.besteQualitaetEnde(d); e.target.value = ''; };
+  $('#besteDatei').addEventListener('cancel', () => FK.besteQualitaetEnde());
+  const nameSichern = async () => { const n = $('#fundName').value.trim().slice(0, 80); if (n === (fund.name || '')) return; fund.name = n; await S.put('funde', fund); await geaendert(); };
+  $('#fundName').onchange = nameSichern;
+  an('#klaeren', async () => { fund.klaeren = !fund.klaeren; $('#klaeren').setAttribute('aria-pressed', fund.klaeren); await S.put('funde', fund); await geaendert(); });
+  an('#fundLoeschen', async () => { if (await frage(`Fund ${fund.nr} mit allen Fotos und dem Ton löschen?\nDas lässt sich nicht rückgängig machen.`)) { await S.fundWeg(fund.id); await geaendert(); await zeigBesuch(); } });
+  an('#besuchLoeschen', async () => { if (await frage((gesendet(besuch) ? 'Liegt das Paket sicher auf dem Mac?' : 'Achtung: Dieser Besuch ist noch nicht gesendet.') + `\n„${besuch.name}“ mit allen Funden löschen? Das lässt sich nicht rückgängig machen.`)) { await S.besuchWeg(besuch.id); await zeigStart(); } });
+  an('#senden', async () => {
+    seite('versand'); $('#paketListe').replaceChildren(); $('#packStand').textContent = 'Wird gepackt …'; FK.fertigePakete = null; const stand = Date.now(), ab = new Set();
+    const p = await FK.packe(besuch, 200e6, (i, n) => { $('#packStand').textContent = n > 1 ? `Paket ${i} von ${n} wird gepackt …` : 'Wird gepackt …'; });
+    $('#packStand').textContent = p.length > 1 ? `Der Besuch ist groß. Bitte alle ${p.length} Pakete nacheinander senden.` : 'Das Paket ist fertig.';
+    $('#paketListe').replaceChildren(...p.map((datei, i) => { const mb = (datei.size / 1e6).toFixed(1).replace('.', ','), text = (p.length > 1 ? `Paket ${i + 1} senden` : 'Jetzt senden') + ` (${mb} MB)`, k = el('button', 'knopf gruen gross', text);
+      k.onclick = async () => {
+        try {
+          if (navigator.canShare && navigator.canShare({ files: [datei] })) await navigator.share({ files: [datei] });
+          else { const a = el('a'); a.href = url(datei); a.download = datei.name; a.click(); }
+          ab.add(i); k.textContent = 'Übergeben: ' + text; k.className = 'knopf leise gross'; if (ab.size === p.length) { besuch.gesendet = stand; await S.put('besuche', besuch); }
+        } catch (e) { if (e.name !== 'AbortError') FK.melde('Senden hat nicht geklappt: ' + (e.message || e.name)); }
+      }; return k; }));
+    FK.fertigePakete = p;
+  });
+
+  $('#fassung').textContent = FK.FASSUNG; $('#hinweisInstall').hidden = navigator.standalone !== false;
+  if ('serviceWorker' in navigator && !/^\/test/.test(location.pathname)) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { $('#offline').textContent = 'Bereit für offline.'; }).catch(() => { $('#offline').textContent = 'Offline noch nicht bereit. Einmal mit Internet öffnen.'; });
+  zeigStart().catch(e => FK.melde('Der Speicher lässt sich nicht öffnen: ' + e.message));
+})();

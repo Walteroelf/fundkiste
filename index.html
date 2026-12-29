@@ -1,1 +1,86 @@
-<!DOCTYPE html><html lang="de"><meta charset="utf-8"><body>leer</body></html>
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fundkiste">
+<meta name="theme-color" content="#4DB2E6">
+<meta name="robots" content="noindex">
+<title>Fundkiste</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="design.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<p id="meldung" role="alert" hidden></p>
+
+<main id="start" class="seite">
+  <header><h1>Fundkiste</h1></header>
+  <p id="hinweisInstall" class="hinweis" hidden>Zuerst auf den Home-Bildschirm legen: unten auf „Teilen“, dann „Zum Home-Bildschirm“. Danach nur noch von dort öffnen, sonst liegen die Funde an zwei Orten.</p>
+  <button id="neuerBesuch" class="knopf gross">Neuer Besuch</button>
+  <div id="besuchListe" class="liste"></div>
+  <p class="klein"><span id="offline">Wird für offline vorbereitet …</span><br>Alles bleibt auf diesem iPhone, bis du es sendest.<br>Fassung <span id="fassung"></span></p>
+</main>
+
+<main id="anlegen" class="seite" hidden>
+  <header><button class="knopf leise" id="anlegenZurueck">Zurück</button><h1>Neuer Besuch</h1></header>
+  <label for="besuchName">Bei wem oder wo?</label>
+  <input type="text" id="besuchName" maxlength="80" autocomplete="off" placeholder="Zum Beispiel: Küche Oma">
+  <p class="hinweis">Frag vorher alle am Tisch, ob der Ton mitlaufen darf.</p>
+  <button id="besuchAnlegen" class="knopf gross">Los geht’s</button>
+</main>
+
+<main id="besuch" class="seite" hidden>
+  <header><button class="knopf leise" id="besuchZurueck">Zurück</button><h1 id="besuchTitel"></h1></header>
+  <button id="neuerFund" class="knopf gross"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Neuer Fund</button>
+  <button id="nurErzaehlen" class="knopf leise"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Nur erzählen</button>
+  <div id="fundListe" class="liste"></div>
+  <div id="besuchFuss"><button id="senden" class="knopf gruen">Besuch senden</button>
+  <button id="besuchLoeschen" class="knopf leise">Besuch löschen</button></div>
+</main>
+
+<main id="aufnahme" hidden>
+  <div id="kopf"><span id="aufTitel"></span><span id="lage" data-lage="aus" aria-live="polite"></span><meter id="pegel" min="0" max="1" value="0" aria-label="Lautstärke"></meter></div>
+  <div id="sucher"><video id="bild" playsinline muted autoplay></video><p id="zuhoeren" hidden>Einfach erzählen.<br>Der Ton läuft mit.</p><div id="blitz"></div></div>
+  <div id="leiste">
+    <p id="zahlFotos" aria-live="polite"></p>
+    <div id="kameraReihe">
+      <label class="knopf leise" id="besteKnopf" for="besteDatei">Beste Qualität</label>
+      <button id="ausloeser" aria-label="Foto machen"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+      <button class="knopf leise" id="objektiv">Objektiv</button>
+    </div>
+    <button id="fertig" class="knopf gruen gross">Fertig</button>
+  </div>
+  <input type="file" id="besteDatei" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
+</main>
+
+<main id="fund" class="seite" hidden>
+  <header><button class="knopf leise" id="fundZurueck">Zurück</button><h1 id="fundTitel"></h1></header>
+  <label for="fundName">Name (muss nicht sein)</label>
+  <input type="text" id="fundName" maxlength="80" autocomplete="off" placeholder="Zum Beispiel: Brief von Onkel Otto">
+  <button id="klaeren" class="knopf leise" aria-pressed="false">Noch klären</button>
+  <button id="ergaenzen" class="knopf">Ergänzen: Ton und Fotos</button>
+  <div id="fundFotos"></div>
+  <div id="fundTon"></div>
+  <button id="fundLoeschen" class="knopf leise">Fund löschen</button>
+</main>
+
+<main id="versand" class="seite" hidden>
+  <header><button class="knopf leise" id="sendenZurueck">Zurück</button><h1>Besuch senden</h1></header>
+  <p id="packStand" aria-live="polite"></p>
+  <div id="paketListe" class="liste"></div>
+  <p class="hinweis">Im Teilen-Fenster AirDrop und deinen Mac wählen. Lösche den Besuch hier erst, wenn das Paket auf dem Mac liegt und sich öffnen lässt.</p>
+</main>
+
+<dialog id="frage"><p id="frageText"></p><button id="frageNein" class="knopf">Nein, behalten</button><button id="frageJa" class="knopf orange">Ja, löschen</button></dialog>
+
+<script src="js/speicher.js"></script>
+<script src="js/paket.js"></script>
+<script src="js/aufnahme.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

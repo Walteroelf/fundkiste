@@ -1,0 +1,58 @@
+/* Eigenes der Fundkiste. Farben, Schrift und Knöpfe kommen aus design.css. */
+@font-face { font-family: "Andika"; src: url("schriften/andika-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Andika"; src: url("schriften/andika-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+[hidden] { display: none !important; }
+body { background: var(--hg); overflow-wrap: anywhere; }
+h1 { font-size: var(--gr-2); font-weight: 700; margin: 0; line-height: 1.2; }
+.knopf { font-weight: 400; text-align: center; }
+.seite { max-width: 620px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 24px); display: flex; flex-direction: column; gap: 16px; }
+.seite header { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+.seite header .knopf { padding: 0 14px; flex: none; }
+#start h1 { font-size: var(--gr-4); font-weight: 400; }
+.gross { min-height: 76px; font-size: var(--gr-2); }
+.klein { font-size: 15px; color: var(--leise); margin: 0; }
+.hinweis { margin: 0; padding: 12px 14px; border-left: 6px solid var(--gelb); background: var(--karte); border-radius: 6px; }
+input[type=text] { width: 100%; min-height: 56px; padding: 0 14px; border: 2px solid var(--rand); border-radius: var(--rundung); background: var(--karte); }
+label { margin-bottom: -10px; }
+.liste { display: flex; flex-direction: column; gap: 10px; }
+.fund, .besuchKarte { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 76px; padding: 8px 12px; text-align: left; border: 2px solid var(--linie); border-radius: var(--rundung); background: var(--karte); }
+.fund img, .fund .leer { width: 60px; height: 60px; object-fit: cover; border-radius: 8px; flex: none; background: var(--flaeche-2); }
+.fund .leer { display: grid; place-items: center; }
+.fund small, .besuchKarte small { display: block; color: var(--leise); font-size: 15px; }
+.marke { display: inline-block; padding: 0 8px; border-radius: 6px; background: var(--gelb); color: var(--dunkelblau); font-size: 15px; }
+#besuchFuss { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+#klaeren[aria-pressed=true] { background: var(--gelb); color: var(--dunkelblau); }
+#fundFotos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#fundFotos figure { margin: 0; background: var(--karte); border-radius: var(--rundung); padding: 6px; }
+#fundFotos img { width: 100%; height: 150px; object-fit: contain; display: block; }
+#fundFotos figcaption { font-size: 14px; color: var(--leise); margin: 4px 0; }
+#fundFotos .knopf { width: 100%; min-height: 48px; padding: 0 6px; }
+#fundTon { display: flex; flex-direction: column; gap: 8px; }
+#fundTon audio { width: 100%; height: 48px; }
+#meldung { position: fixed; z-index: 9; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 12px); margin: 0; padding: 14px 16px; border-radius: var(--rundung); border: 2px solid var(--dunkelblau); background: var(--orange); color: var(--dunkelblau); }
+
+#aufnahme { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--hg); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+#kopf { display: grid; grid-template-columns: auto 1fr 64px; align-items: center; gap: 10px; padding: 8px 14px; }
+#lage { padding: 4px 10px; border-radius: 8px; background: var(--silber); color: var(--dunkelblau); text-align: center; font-variant-numeric: tabular-nums; }
+#lage[data-lage=laeuft] { background: var(--gruen); }
+#lage[data-lage=steht] { background: var(--orange); }
+#pegel { width: 64px; height: 18px; }
+#sucher { position: relative; flex: 1; min-height: 0; background: var(--dunkelblau); display: grid; place-items: center; }
+#bild { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#zuhoeren { margin: 0; color: var(--dunkelblau); background: var(--hellgruen); padding: 16px 24px; border-radius: var(--rundung); font-size: var(--gr-2); text-align: center; }
+#blitz { position: absolute; inset: 0; background: var(--weiss); opacity: 0; pointer-events: none; }
+#blitz.an { animation: blitz .25s; }
+@keyframes blitz { from { opacity: .8; } to { opacity: 0; } }
+#leiste { padding: 8px 14px 12px; display: flex; flex-direction: column; gap: 8px; }
+#leiste .gross { min-height: 60px; }
+#zahlFotos { margin: 0; text-align: center; font-size: 16px; min-height: 1.4em; }
+#kameraReihe { display: grid; grid-template-columns: 1fr 84px 1fr; gap: 12px; align-items: center; }
+#kameraReihe .knopf { padding: 0 6px; font-size: 16px; line-height: 1.15; margin: 0; }
+button, label { touch-action: manipulation; }
+#ausloeser { width: 84px; height: 84px; border-radius: 50%; border: 4px solid var(--dunkelblau); background: var(--hellblau); color: var(--dunkelblau); display: grid; place-items: center; }
+#ausloeser .symbol { width: 36px; height: 36px; }
+#besteDatei { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+dialog { border: 2px solid var(--dunkelblau); border-radius: var(--rundung-gross); background: var(--karte); color: var(--text); max-width: min(420px, calc(100vw - 32px)); padding: 20px; }
+dialog::backdrop { background: rgb(13 43 78 / .55); }
+dialog p { margin: 0 0 16px; white-space: pre-line; }
+dialog .knopf { width: 100%; margin-top: 10px; }

@@ -6,10 +6,10 @@
   const bis = async (f, was, ms = 9000) => { const t = Date.now(); for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('wartet vergeblich: ' + was); await warte(60); } };
   const test = async (n, f) => { try { await f(); erg.push([n, '']); } catch (e) { erg.push([n, String(e.message || e)]); } };
   const ok = (b, m) => { if (!b) throw Error(m); };
-  const sicht = s => { const e = $(s); return e && e.offsetParent !== null; };
+  const sicht = s => { const e = $(s); return !!e && e.getClientRects().length > 0; };
   const tippe = async s => { await bis(() => sicht(s) && !$(s).disabled, s); $(s).click(); };
   const alle = store => new Promise((res, rej) => { const o = indexedDB.open('fundkiste'); o.onerror = () => rej(o.error);
-    o.onsuccess = () => { const r = o.result.transaction(store).objectStore(store).getAll(); r.onsuccess = () => { o.result.close(); res(r.result); }; r.onerror = () => rej(r.error); }; });
+    o.onsuccess = () => { if (!o.result.objectStoreNames.contains(store)) { o.result.close(); return rej(Error('Speicher fehlt: ' + store)); } const r = o.result.transaction(store).objectStore(store).getAll(); r.onsuccess = () => { o.result.close(); res(r.result); }; r.onerror = () => rej(r.error); }; });
   const passt = wo => { const b = document.documentElement;
     ok(b.scrollWidth <= innerWidth, wo + ': ragt seitlich heraus');
     for (const e of $$('button, label.knopf, input[type=text]')) { if (!e.offsetParent) continue; const r = e.getBoundingClientRect();
@@ -52,6 +52,16 @@
     const f = await bis(async () => (await alle('fotos')).find(x => x.weg === 'iphone'), 'Foto'); const b = new Uint8Array(await f.blob.arrayBuffer());
     ok(b.length === d.length && b.every((x, i) => x === d[i]), 'Foto verändert'); ok(f.breite === 180, 'Größe falsch');
     await bis(() => $('#lage').dataset.lage === 'laeuft', 'Ton wieder an'); await bis(async () => new Set((await alle('ton')).map(t => t.aufnahme)).size > vorher, 'neue Aufnahme');
+  });
+  await test('Nach „Beste Qualität“ ohne Foto: Auslöser bringt den Ton zurück', async () => {
+    await FK.besteQualitaetStart(); const v = (await alle('fotos')).length; await tippe('#ausloeser');
+    await bis(() => $('#lage').dataset.lage === 'laeuft', 'Ton wieder an'); ok((await alle('fotos')).length === v, 'unerwartetes Foto'); await bis(() => !$('#ausloeser').disabled, 'Auslöser frei');
+  });
+  await test('„Fertig“ mitten im Foto: Foto geht nicht verloren', async () => {
+    const alt = ImageCapture.prototype.takePhoto, v = (await alle('fotos')).length; ImageCapture.prototype.takePhoto = async function (x) { const b = await alt.call(this, x); await warte(700); return b; };
+    try { $('#ausloeser').click(); await warte(50); await tippe('#fertig'); await bis(() => $('#fundListe .fund'), 'Liste'); ok((await alle('fotos')).length === v + 1, 'Foto fehlt'); } finally { ImageCapture.prototype.takePhoto = alt; }
+    $('#fundListe .fund').click(); await bis(() => $$('#fundFotos button').length === v + 1, 'Fotos'); $$('#fundFotos button')[v].click(); await bis(() => $('#frage').open, 'Frage'); $('#frageJa').click(); await bis(() => $$('#fundFotos button').length === v, 'gelöscht');
+    await tippe('#ergaenzen'); await bis(() => $('#lage').dataset.lage === 'laeuft', 'Ergänzen');
   });
   await test('Speicher voll: deutliche Meldung', async () => {
     const alt = FK.S.put; FK.S.put = async () => { throw new DOMException('voll', 'QuotaExceededError'); };

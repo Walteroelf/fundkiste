@@ -1,0 +1,21 @@
+# Fundkiste
+
+Alte Fotos, Briefe, Urkunden und Gegenstände bei einem Besuch aufnehmen und dabei erzählen. Fotos und Ton bleiben pro Fund eine Einheit und gehen am Ende als Paket per AirDrop an den Mac.
+
+**App:** https://walteroelf.github.io/fundkiste/ (iPhone, iOS 18.4 oder neuer)
+
+## So geht’s
+1. Adresse in Safari öffnen, „Teilen“, „Zum Home-Bildschirm“. Danach nur noch von dort öffnen, einmal mit Internet, bis „Bereit für offline“ dasteht.
+2. „Neuer Besuch“, dann für jedes Stück „Neuer Fund“: reden, fotografieren, „Fertig“.
+3. Am Ende „Besuch senden“ und AirDrop wählen. Erst löschen, wenn das Paket auf dem Mac liegt.
+
+## Datenschutz
+- Fotos, Ton und Namen liegen nur auf dem iPhone, bis man sie selbst sendet. Kein Konto, kein Server, keine Statistik. Verbindungen zu anderen Adressen sind gesperrt.
+- Die leere App liefert GitHub Pages aus. GitHub sieht dabei wie jeder Webserver die IP-Adresse.
+- Vor der Aufnahme alle Anwesenden fragen.
+
+## Technik
+Reines HTML und JavaScript ohne fremde Bibliotheken. Tests: `python3 tests/pruefen.py` (braucht Chrome). Regeln: `spec.md`. Schrift: Andika (SIL, Open Font License).
+
+## Änderungen
+- **0.1** (29.12.2026): erste Testfassung.
