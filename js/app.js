@@ -1,5 +1,5 @@
 'use strict';
-FK.FASSUNG = '0.5';
+FK.FASSUNG = '0.6';
 (() => {
   const $ = s => document.querySelector(s), S = FK.S; let besuch, fund, meldeUhr, adressen = [];
   const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
@@ -39,9 +39,9 @@ FK.FASSUNG = '0.5';
   async function zeigStart() {
     seite('start'); zeigMikro(); let offen = 0; const l = $('#besuchListe'); l.replaceChildren();
     for (const b of (await S.alle('besuche')).sort((a, c) => c.zeit - a.zeit)) {
-      const n = (await S.alle('funde', 'besuch', b.id)).length, k = el('button', 'besuchKarte'), d = el('div'), o = await offene(b), g = n && !o; if (o) offen++; d.append(el('span', 'hand', b.name), el('small', '', `${tag(b.zeit)}, ${anz(n, 'Fund', 'Funde')}`)); k.append(d, el('span', 'stempel' + (g ? ' ja' : ''), g ? 'auf dem Mac' : o < n ? 'zum Teil' : 'nur hier')); k.onclick = () => { besuch = b; zeigBesuch(); }; l.append(wischbar(k, async () => { if (await offene(b) && !await loeschFrage(b)) return false; await S.besuchWeg(b.id); await zeigStart(); return true; }));
+      const n = (await S.alle('funde', 'besuch', b.id)).length, k = el('button', 'besuchKarte'), d = el('div'), o = await offene(b), g = n && !o; if (o) offen++; d.append(el('span', 'hand', b.name), el('small', '', `${tag(b.zeit)}, ${anz(n, 'Eintrag', 'Einträge')}`)); k.append(d, el('span', 'stempel' + (g ? ' ja' : ''), g ? 'auf dem Mac' : o < n ? 'zum Teil' : 'nur hier')); k.onclick = () => { besuch = b; zeigBesuch(); }; l.append(wischbar(k, async () => { if (await offene(b) && !await loeschFrage(b)) return false; await S.besuchWeg(b.id); await zeigStart(); return true; }));
     }
-    $('#erinnerung').hidden = !offen; $('#erinnerung').textContent = offen === 1 ? 'Ein Besuch ist noch nicht sicher auf dem Mac. Bitte bald senden.' : `${offen} Besuche sind noch nicht sicher auf dem Mac. Bitte bald senden.`;
+    $('#erinnerung').hidden = !offen; $('#erinnerung').textContent = offen === 1 ? 'Eine Familie ist noch nicht sicher auf dem Mac. Bitte bald senden.' : `${offen} Familien sind noch nicht sicher auf dem Mac. Bitte bald senden.`;
   }
   async function zeigBesuch() {
     seite('besuch'); $('#besuchTitel').textContent = besuch.name; const funde = (await S.alle('funde', 'besuch', besuch.id)).sort((a, b) => b.nr - a.nr), karten = [];
@@ -56,13 +56,13 @@ FK.FASSUNG = '0.5';
   async function zeigFund() {
     seite('fund'); $('#fundTitel').textContent = 'Nr. ' + fund.nr; $('#fundName').value = fund.name || ''; $('#klaeren').setAttribute('aria-pressed', !!fund.klaeren); zeigArt();
     const fotos = (await S.alle('fotos', 'fund', fund.id)).sort(nachZeit), weg = { foto: 'in der App', iphone: 'iPhone-Kamera', videobild: 'nur Videobild' };
-    $('#fundFotos').replaceChildren(...fotos.map((f, i) => { const g = el('figure'), a = el('span', 'abzug'), b = el('img'), x = el('button', 'knopf leise weg', 'Löschen'), r = el('button', 'knopf leise', 'Rückseite'); r.setAttribute('aria-pressed', !!f.rueckseite); a.append(b); vorschau(b, f.blob);
-      r.onclick = async () => { f.rueckseite = !f.rueckseite; await S.put('fotos', f); await geaendert(); r.setAttribute('aria-pressed', f.rueckseite); }; b.alt = 'Foto ' + (i + 1);
+    $('#fundFotos').replaceChildren(...fotos.map((f, i) => { const g = el('figure'), a = el('span', 'abzug'), b = el('img'), x = el('button', 'knopf leise weg', 'Löschen'), r = el('button', 'knopf leise'); FK.zeigSeite(r, f.rueckseite); a.append(b); vorschau(b, f.blob);
+      r.onclick = async () => { f.rueckseite = !f.rueckseite; await S.put('fotos', f); await geaendert(); FK.zeigSeite(r, f.rueckseite); }; b.alt = 'Foto ' + (i + 1);
       x.onclick = async () => { if (await frage(`Foto ${i + 1} löschen?`)) { await S.del('fotos', f.id); await geaendert(); zeigFund(); } };
       g.append(a, el('figcaption', '', weg[f.weg]), r, x); return g; }));
     $('#fundTon').replaceChildren(...(await S.aufnahmen(fund.id)).map(t => { const a = el('audio'); a.controls = true; a.preload = 'metadata'; a.src = url(t.blob); return a; }));
   }
-  FK.zaehle = async () => { $('#zahlFotos').textContent = anz((await S.alle('fotos', 'fund', fund.id)).length, 'Foto', 'Fotos') + ' in diesem Fund'; };
+  FK.zaehle = async () => { $('#zahlFotos').textContent = anz((await S.alle('fotos', 'fund', fund.id)).length, 'Foto', 'Fotos') + ' in diesem Eintrag'; };
 
   /* Kleines Bild neben dem Auslöser, antippen zeigt es groß */
   let letztes, letzteUrl;
@@ -78,8 +78,11 @@ FK.FASSUNG = '0.5';
 
   an('#neuerBesuch', () => { seite('anlegen'); $('#besuchName').value = ''; $('#besuchName').focus(); });
   an('#anlegenZurueck', zeigStart); an('#besuchZurueck', zeigStart); an('#fundZurueck', async () => { await nameSichern(); await zeigBesuch(); }); an('#sendenZurueck', () => { FK.fertigePakete = null; return zeigBesuch(); });
-  an('#besuchAnlegen', async () => { const zeit = Date.now(); besuch = { id: S.id(), name: $('#besuchName').value.trim().slice(0, 80) || 'Besuch', zeit, geaendert: zeit }; await S.put('besuche', besuch); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); await zeigBesuch(); });
-  an('#neuerFund', () => nimmAuf(true, true)); an('#nurErzaehlen', () => nimmAuf(false, true)); an('#nurFotos', () => nimmAuf(true, true, false)); an('#ergaenzen', async () => { await nameSichern(); await nimmAuf(true, false); }); an('#ergaenzenFotos', async () => { await nameSichern(); await nimmAuf(true, false, false); });
+  an('#besuchAnlegen', async () => { const zeit = Date.now(); besuch = { id: S.id(), name: $('#besuchName').value.trim().slice(0, 80) || 'Familie', zeit, geaendert: zeit }; await S.put('besuche', besuch); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); await zeigBesuch(); });
+  const waehle = (id, ...art) => an(id, () => { $('#wahl').close(); return nimmAuf(...art); });
+  an('#neuerEintrag', () => $('#wahl').showModal()); an('#wahlZu', () => $('#wahl').close());
+  waehle('#nurFotos', true, true, false); waehle('#neuerFund', true, true); waehle('#nurErzaehlen', false, true);
+  an('#einstellungenAuf', () => { seite('einstellungen'); zeigMikro(); }); an('#einstellungenZu', zeigStart); an('#ergaenzen', async () => { await nameSichern(); await nimmAuf(true, false); }); an('#ergaenzenFotos', async () => { await nameSichern(); await nimmAuf(true, false, false); });
   an('#fertig', async () => { await FK.beende(); await geaendert(); await raeumLeerenFund(); await zeigBesuch(); });
   an('#ausloeser', async () => { const k = $('#ausloeser'); k.disabled = true; try { await FK.foto(); } finally { k.disabled = false; } });
   an('#objektiv', FK.objektiv); an('#rueckseite', FK.rueckseite); an('#mikrofon', () => { FK.verstaerkt(!FK.verstaerkt()); zeigMikro(); });
@@ -94,8 +97,8 @@ FK.FASSUNG = '0.5';
   const nameSichern = async () => { const n = $('#fundName').value.trim().slice(0, 80); if (n === (fund.name || '')) return; fund.name = n; await S.put('funde', fund); await geaendert(); };
   $('#fundName').onchange = nameSichern;
   an('#klaeren', async () => { fund.klaeren = !fund.klaeren; $('#klaeren').setAttribute('aria-pressed', fund.klaeren); await S.put('funde', fund); await geaendert(); });
-  an('#fundLoeschen', async () => { if (await frage(`Fund ${fund.nr} mit allen Fotos und dem Ton löschen?\nDas lässt sich nicht rückgängig machen.`)) { await S.fundWeg(fund.id); await geaendert(false); await zeigBesuch(); } });
-  const loeschFrage = async b => { const n = (await S.alle('funde', 'besuch', b.id)).length, o = await offene(b); return frage((n && !o ? 'Liegen alle Pakete sicher auf dem Mac?' : o < n ? `Achtung: ${o === 1 ? 'Ein Fund ist' : o + ' Funde sind'} noch nicht auf dem Mac bestätigt.` : 'Achtung: Dieser Besuch ist noch nicht auf dem Mac bestätigt.') + `\n„${b.name}“ mit allen Funden löschen? Das lässt sich nicht rückgängig machen.`); };
+  an('#fundLoeschen', async () => { if (await frage(`Eintrag ${fund.nr} mit allen Fotos und dem Ton löschen?\nDas lässt sich nicht rückgängig machen.`)) { await S.fundWeg(fund.id); await geaendert(false); await zeigBesuch(); } });
+  const loeschFrage = async b => { const n = (await S.alle('funde', 'besuch', b.id)).length, o = await offene(b); return frage((n && !o ? 'Liegen alle Pakete sicher auf dem Mac?' : o < n ? `Achtung: ${o === 1 ? 'Ein Eintrag ist' : o + ' Einträge sind'} noch nicht auf dem Mac bestätigt.` : 'Achtung: Diese Familie ist noch nicht auf dem Mac bestätigt.') + `\n„${b.name}“ mit allen Einträgen löschen? Das lässt sich nicht rückgängig machen.`); };
   an('#besuchLoeschen', async () => { if (await loeschFrage(besuch)) { await S.besuchWeg(besuch.id); await zeigStart(); } });
   /* Übergeben wird über das Teilen-Fenster: AirDrop oder „In Dateien sichern“ (iCloud Drive). Vermerkt wird hier nichts. */
   const uebergib = async dateien => {
@@ -117,7 +120,7 @@ FK.FASSUNG = '0.5';
       h.onclick = async () => { const ja = h.getAttribute('aria-pressed') !== 'true'; try { for (const id of ids) { const f = await S.get('funde', id); if (f) { f.angekommen = ja ? stand : 0; await S.put('funde', f); } } } catch (e) { FK.melde('Nicht vermerkt: ' + (e.message || e)); } await frisch(); }; return h; };
     const block = (...x) => { const b = el('div', 'paketBlock'); b.append(...x); return b; }, reihe = [];
     if (p.length) { const k = sende('gruen', 'In iCloud speichern', ganz); k.id = 'inICloud'; const x = [k]; if (p.length > 1) { const h = bestaetige('', 'Alles auf dem Mac angekommen', p); h.id = 'allesDa'; x.push(h); } reihe.push(block(...x), el('p', 'oder', p.length > 1 ? 'Oder mit AirDrop, ein Paket nach dem anderen:' : 'Oder mit AirDrop:')); }
-    for (const d of p) { const a = d.funde[0].nr, e = d.funde[d.funde.length - 1].nr; reihe.push(block(sende('paket', `Fund ${a}${e > a ? ' bis ' + e : ''} senden`, [d]), bestaetige('angekommen', 'Auf dem Mac angekommen', [d]))); }
+    for (const d of p) { const a = d.funde[0].nr, e = d.funde[d.funde.length - 1].nr; reihe.push(block(sende('paket', `Eintrag ${a}${e > a ? ' bis ' + e : ''} senden`, [d]), bestaetige('angekommen', 'Auf dem Mac angekommen', [d]))); }
     await frisch(); $('#packStand').textContent = p.length ? 'Fertig gepackt.' : 'Alles ist auf dem Mac.';
     $('#paketListe').replaceChildren(...reihe); $('#wege').hidden = !p.length; $('#allesNochmal').hidden = alles || !(await S.alle('funde', 'besuch', besuch.id)).some(daMac); FK.fertigePakete = p;
   }

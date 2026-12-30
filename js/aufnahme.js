@@ -47,7 +47,7 @@
   }
   const bleibWach = async () => { try { wache = await navigator.wakeLock.request('screen'); } catch {} };
   const starte = async () => { await oeffne(); if (mitTon) starteTon(); else { strom.getVideoTracks()[0].onended = () => FK.nachsehen(); zeig(); } };
-  const stehtText = () => (mitTon ? 'Der Ton' : 'Die Kamera') + ' steht. Tippe auf „Fertig“ und öffne den Fund mit „Ergänzen“ neu.';
+  const stehtText = () => (mitTon ? 'Der Ton' : 'Die Kamera') + ' steht. Tippe auf „Fertig“ und öffne den Eintrag mit „Ergänzen“ neu.';
 
   FK.beginne = async (f, kameraAn, tonAn = true) => {
     fund = f; mitKamera = kameraAn; mitTon = tonAn; $('#pegel').hidden = !tonAn; aktiv = true; pause = false; lage('aus', 'Startet …');
@@ -70,7 +70,8 @@
 
   const masse = async blob => { const u = URL.createObjectURL(blob), i = new Image(); try { i.src = u; await i.decode(); return [i.naturalWidth, i.naturalHeight]; } catch { return [0, 0]; } finally { URL.revokeObjectURL(u); } };
   const mitFrist = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(Error('zu langsam')), ms))]);
-  let istRueck = false; const rueck = b => { istRueck = b; $('#rueckseite').setAttribute('aria-pressed', b); }; FK.rueckseite = () => rueck(!istRueck);
+  FK.zeigSeite = (knopf, hinten) => { knopf.setAttribute('aria-pressed', !!hinten); knopf.textContent = hinten ? 'Rückseite' : 'Vorderseite'; };
+  let istRueck = false; const rueck = b => { istRueck = b; FK.zeigSeite($('#rueckseite'), b); }; FK.rueckseite = () => rueck(!istRueck);
   async function sichere(blob, zeit, weg) {
     const [breite, hoehe] = await masse(blob);
     const foto = { id: S.id(), fund: fund.id, zeit, weg, breite, hoehe, rueckseite: istRueck, blob };

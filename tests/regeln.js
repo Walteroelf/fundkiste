@@ -15,6 +15,7 @@
     for (const e of $$('button, label.knopf, input[type=text]')) { if (!e.offsetParent) continue; const r = e.getBoundingClientRect();
       ok(r.height >= 47.5 && r.width >= 47.5, `${wo}: „${e.textContent.trim() || e.id}“ nur ${Math.round(r.width)} x ${Math.round(r.height)}`);
       ok(r.left >= 0 && r.right <= innerWidth + .5, `${wo}: „${e.textContent.trim() || e.id}“ abgeschnitten`); } };
+  const eintrag = async s => { await tippe('#neuerEintrag'); await tippe(s); };
   const n = +location.search.slice(1);
 
   await test('Verbindung nach außen ist verboten', async () => {
@@ -25,19 +26,26 @@
   await test('Besuch anlegen, Name bleibt Text', async () => {
     passt('Start'); await tippe('#neuerBesuch'); await bis(() => sicht('#besuchName'), 'Eingabe'); passt('Neuer Besuch');
     $('#besuchName').value = '<img src=x onerror=window.BOESE=1> Küche/Süd'; await tippe('#besuchAnlegen');
-    await bis(() => sicht('#neuerFund'), 'Besuch'); await warte(200);
+    await bis(() => sicht('#neuerEintrag'), 'Besuch'); await warte(200);
     ok(!window.BOESE && !$('#besuch img[src="x"]'), 'Eingabe wurde ausgeführt'); ok($('#besuchTitel').textContent.includes('<img'), 'Name fehlt'); passt('Besuch leer');
   });
+  await test('Neue Familie und Neuer Eintrag: richtige Namen, Auswahl legt erst beim Wählen an', async () => {
+    ok($('#neuerBesuch').textContent === 'Neue Familie', $('#neuerBesuch').textContent); ok($('#neuerEintrag').textContent.trim() === 'Neuer Eintrag', 'Knopf');
+    await tippe('#neuerEintrag'); await bis(() => $('#wahl').open, 'Auswahl'); passt('Auswahl');
+    const t = $$('#wahl button').map(k => k.textContent.trim()).join(); ok(t === 'Foto,Foto mit Tonaufnahme,Nur erzählen,Abbrechen', t);
+    await tippe('#wahlZu'); ok(!$('#wahl').open && !(await alle('funde')).length, 'Abbrechen legt etwas an');
+    const sichtbar = document.body.textContent; ok(!/Besuch|\bFund\b|Funde/.test(sichtbar.split('(async')[0]), 'altes Wort: ' + (sichtbar.match(/.{20}(Besuch|\bFund\b|Funde).{20}/) || [''])[0]);
+  });
   await test('Neuer Fund: Ton läuft sofort, Kamera ist offen', async () => {
-    await tippe('#neuerFund'); await bis(() => $('#lage').dataset.lage === 'laeuft', 'Aufnahme'); await bis(() => $('#bild').videoWidth > 0, 'Kamerabild'); await warte(300); passt('Aufnahme');
+    await eintrag('#neuerFund'); await bis(() => $('#lage').dataset.lage === 'laeuft', 'Aufnahme'); await bis(() => $('#bild').videoWidth > 0, 'Kamerabild'); await warte(300); passt('Aufnahme');
     const a = $('#ausloeser').getBoundingClientRect(); ok(a.bottom <= innerHeight && a.top > 0, 'Auslöser nicht sichtbar'); const f = $('#fertig').getBoundingClientRect(); ok(f.bottom <= innerHeight, 'Fertig nicht sichtbar');
   });
   await test('Zwei Fotos, Ton läuft als eine Aufnahme durch, alles schon vor „Fertig“ gespeichert', async () => {
     await tippe('#ausloeser'); await bis(async () => (await alle('fotos')).length === 1, 'Foto 1');
     await bis(() => sicht('#letztes') && $('#letztes img').naturalWidth > 0, 'kleines Bild'); passt('Aufnahme mit Bild');
-    await tippe('#rueckseite'); ok($('#rueckseite').getAttribute('aria-pressed') === 'true', 'Rückseite nicht an');
+    ok($('#rueckseite').textContent === 'Vorderseite', 'vorher: ' + $('#rueckseite').textContent); await tippe('#rueckseite'); ok($('#rueckseite').getAttribute('aria-pressed') === 'true' && $('#rueckseite').textContent === 'Rückseite', 'Rückseite nicht an');
     await tippe('#ausloeser'); await bis(async () => (await alle('fotos')).length === 2, 'Foto 2');
-    const rs = (await alle('fotos')).sort((a, b) => a.zeit - b.zeit).map(x => !!x.rueckseite); ok(!rs[0] && rs[1], 'Rückseite falsch: ' + rs); await bis(() => $('#rueckseite').getAttribute('aria-pressed') === 'false', 'Rückseite bleibt an');
+    const rs = (await alle('fotos')).sort((a, b) => a.zeit - b.zeit).map(x => !!x.rueckseite); ok(!rs[0] && rs[1], 'Rückseite falsch: ' + rs); await bis(() => $('#rueckseite').getAttribute('aria-pressed') === 'false', 'Rückseite bleibt an'); ok($('#rueckseite').textContent === 'Vorderseite', 'danach: ' + $('#rueckseite').textContent);
     const ton = await bis(async () => { const t = await alle('ton'); return t.length > 1 && t; }, 'Ton im Speicher');
     ok(new Set(ton.map(t => t.aufnahme)).size === 1, 'Ton zerfiel in mehrere Aufnahmen'); ok(ton.every(t => t.blob.size > 0), 'leere Tonstücke');
     const f = await alle('fotos'); ok(f.every(x => x.blob.size > 1000 && x.breite > 0 && x.weg === 'foto'), JSON.stringify(f.map(x => [x.blob.size, x.breite, x.weg])));
@@ -77,7 +85,7 @@
   await test('„Fertig“ mitten im Foto: Foto geht nicht verloren', async () => {
     const alt = ImageCapture.prototype.takePhoto, v = (await alle('fotos')).length; ImageCapture.prototype.takePhoto = async function (x) { const b = await alt.call(this, x); await warte(700); return b; };
     try { $('#ausloeser').click(); await warte(50); await tippe('#fertig'); await bis(() => $('#fundListe .fund'), 'Liste'); ok((await alle('fotos')).length === v + 1, 'Foto fehlt'); } finally { ImageCapture.prototype.takePhoto = alt; }
-    $('#fundListe .fund').click(); await bis(() => $$('#fundFotos .weg').length === v + 1, 'Fotos'); $$('#fundFotos .weg')[v].click(); await bis(() => $('#frage').open, 'Frage'); $('#frageJa').click(); await bis(() => $$('#fundFotos .weg').length === v, 'gelöscht');
+    $('#fundListe .fund').click(); await bis(() => $$('#fundFotos .weg').length === v + 1, 'Fotos'); const seiten = $$('#fundFotos figure button:not(.weg)').map(k => k.textContent).join(); ok(seiten === 'Vorderseite,Rückseite,Vorderseite,Vorderseite', 'Seiten: ' + seiten); $$('#fundFotos .weg')[v].click(); await bis(() => $('#frage').open, 'Frage'); $('#frageJa').click(); await bis(() => $$('#fundFotos .weg').length === v, 'gelöscht');
     await tippe('#ergaenzen'); await bis(() => $('#lage').dataset.lage === 'laeuft', 'Ergänzen');
   });
   await test('Speicher voll: deutliche Meldung', async () => {
@@ -95,12 +103,12 @@
     const a = $('#fundTon audio'); await bis(() => a.readyState >= 1 || a.error, 'Ton lädt'); ok(!a.error, 'Ton nicht abspielbar'); await tippe('#fundZurueck');
   });
   await test('Nur erzählen: ohne Kamera', async () => {
-    await tippe('#nurErzaehlen'); await bis(() => $('#lage').dataset.lage === 'laeuft', 'Aufnahme'); ok(!FK.strom().getVideoTracks().length && !sicht('#ausloeser'), 'Kamera an'); passt('Erzählen');
+    await eintrag('#nurErzaehlen'); await bis(() => $('#lage').dataset.lage === 'laeuft', 'Aufnahme'); ok(!FK.strom().getVideoTracks().length && !sicht('#ausloeser'), 'Kamera an'); passt('Erzählen');
     await warte(2600); await tippe('#fertig'); await bis(() => $$('#fundListe .fund').length === 2, 'zweiter Fund');
   });
   await test('Nur Fotos: Mikrofon bleibt aus, auch nach „Beste Qualität“ und Unterbrechung', async () => {
     const v = (await alle('ton')).length, stumm = () => FK.strom() && FK.strom().getVideoTracks().length === 1 && !FK.strom().getAudioTracks().length;
-    await tippe('#nurFotos'); await bis(() => $('#lage').dataset.lage === 'ohne' && stumm() && $('#bild').videoWidth > 0, 'Kamera ohne Ton'); ok($('#lage').textContent === 'Ohne Ton', $('#lage').textContent); ok(!sicht('#pegel'), 'Pegel sichtbar'); await warte(300); passt('Nur Fotos');
+    await eintrag('#nurFotos'); await bis(() => $('#lage').dataset.lage === 'ohne' && stumm() && $('#bild').videoWidth > 0, 'Kamera ohne Ton'); ok($('#lage').textContent === 'Ohne Ton', $('#lage').textContent); ok(!sicht('#pegel'), 'Pegel sichtbar'); await warte(300); passt('Nur Fotos');
     await tippe('#ausloeser'); await bis(async () => (await alle('fotos')).length === 4, 'Foto 1');
     await FK.besteQualitaetStart(); const dt = new DataTransfer(); dt.items.add(new File([await (await fetch('icons/icon-180.png')).blob()], 'IMG_2.png', { type: 'image/png' })); $('#besteDatei').files = dt.files; $('#besteDatei').dispatchEvent(new Event('change'));
     await bis(async () => (await alle('fotos')).length === 5, 'Foto 2'); await bis(stumm, 'Kamera wieder an, ohne Ton');
@@ -149,9 +157,9 @@
   });
   await test('Start erinnert an nicht gesendete Besuche, Mikrofon umschaltbar', async () => {
     await tippe('#besuchZurueck'); await bis(() => sicht('#erinnerung'), 'Erinnerung'); passt('Start mit Besuch');
-    await tippe('#mikrofon'); ok(FK.verstaerkt() === false, 'nicht umgeschaltet'); await tippe('.besuchKarte'); await tippe('#nurErzaehlen'); await bis(() => $('#lage').dataset.lage === 'laeuft', 'Aufnahme');
+    ok(!sicht('#mikrofon'), 'Mikrofon liegt offen auf der Startseite'); await tippe('#einstellungenAuf'); passt('Einstellungen'); await tippe('#mikrofon'); ok(FK.verstaerkt() === false, 'nicht umgeschaltet'); await tippe('#einstellungenZu'); await tippe('.besuchKarte'); await eintrag('#nurErzaehlen'); await bis(() => $('#lage').dataset.lage === 'laeuft', 'Aufnahme');
     ok(FK.strom().getAudioTracks()[0].getSettings().echoCancellation === false, 'Einstellung kommt nicht an'); await warte(300); await tippe('#fertig'); await bis(() => $$('#fundListe .fund').length === 3, 'dritter Fund');
-    await tippe('#besuchZurueck'); await tippe('#mikrofon'); ok(FK.verstaerkt() === true, 'nicht zurück'); await tippe('.besuchKarte'); await bis(() => sicht('#besuchLoeschen'), 'Besuch');
+    await tippe('#besuchZurueck'); await tippe('#einstellungenAuf'); await tippe('#mikrofon'); ok(FK.verstaerkt() === true, 'nicht zurück'); await tippe('#einstellungenZu'); await tippe('.besuchKarte'); await bis(() => sicht('#besuchLoeschen'), 'Besuch');
   });
   const wische = (k, dx, dy = 0) => { const r = k.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + 20, z = (t, i) => k.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, pointerType: 'touch', clientX: x + dx * i, clientY: y + dy * i })); z('pointerdown', 0); for (let i = 1; i <= 5; i++) z('pointermove', i / 5); z('pointerup', 1); if (Math.abs(dy) < 10) k.click(); };
   const wegKnopf = () => $$('.wischWeg').find(x => getComputedStyle(x).visibility === 'visible');

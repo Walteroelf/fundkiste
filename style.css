@@ -93,6 +93,7 @@ label { margin-bottom: -8px; }
 #besteDatei { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 dialog { width: min(420px, calc(100vw - 24px)); max-width: none; padding: 18px; border: 1px solid var(--rand); border-top: 5px solid var(--ziegel); border-radius: 0; background: var(--karte); color: var(--tinte); }
 dialog::backdrop { background: rgb(43 38 32 / .7); }
+#wahl .knopf:first-child { margin-top: 0; }
 dialog p { margin: 0 0 14px; white-space: pre-line; } dialog .knopf { width: 100%; margin-top: 10px; }
 #lupe img { display: block; width: 100%; max-height: 62vh; object-fit: contain; background: #2B2620; } #lupe p { margin: 10px 0 0; text-align: center; }
 @media (prefers-reduced-motion: reduce) { #blitz.an { animation: none; } .wisch > * { transition: none !important; } }

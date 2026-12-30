@@ -1,4 +1,10 @@
-# Fundkiste – Spec (Fassung 0.5, 29.12.2026)
+# Fundkiste – Spec (Fassung 0.6, 30.12.2026)
+
+**Neu in 0.6 (Wunsch vom 30.12.2026)** – geht den älteren Punkten unten vor:
+- Sichtbar heißt ein „Besuch“ jetzt **Familie** („Neue Familie“), ein „Fund“ jetzt **Eintrag** („Neuer Eintrag“). Gespeicherte Daten und Paketnamen bleiben gleich, damit nichts verloren geht und der Mac sie weiter lesen kann.
+- „Neuer Eintrag“ öffnet eine Auswahl: „Foto“ (ohne Ton), „Foto mit Tonaufnahme“, „Nur erzählen“, dazu „Abbrechen“. Erst die Wahl legt etwas an.
+- Einstellungen (auch Mikrofon „verstärkt“ oder „normal“) liegen hinter dem Knopf „Einstellungen“ auf der Startseite. „Objektiv“ bleibt an der Kamera, weil man es beim Fotografieren braucht.
+- Der Seitenknopf zeigt, welche Seite gemeint ist: „Vorderseite“, nach dem Antippen „Rückseite“. Nach dem Foto wieder „Vorderseite“. Beim gespeicherten Foto genauso.
 
 **Ziel:** Bei einem Besuch Fotos, Briefe, Urkunden und Gegenstände aufnehmen und dabei reden. Fotos und Ton sind pro Fund eine feste Einheit und gehen am Ende als Paket per AirDrop an den Mac.
 
