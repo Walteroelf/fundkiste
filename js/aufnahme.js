@@ -30,6 +30,15 @@
       if (w && spur && spur.getSettings().deviceId !== w.deviceId && !kamera) { kamera = w.deviceId; strom.getTracks().forEach(t => t.stop()); await oeffne(); }
     }
   }
+  /* Was die Kamera kann, wird gleich beim Öffnen erfragt, nicht erst beim Auslösen. */
+  let faehig = null;
+  const frageKamera = () => { const spur = strom && strom.getVideoTracks()[0]; if (!spur) return; let p; try { p = new ImageCapture(spur).getPhotoCapabilities(); } catch (e) { p = Promise.reject(e); } p.catch(() => { if (faehig && faehig.spur === spur) faehig = null; }); faehig = { spur, p }; };
+  const machBild = async spur => {
+    const ic = new ImageCapture(spur); let wahl; if (!faehig || faehig.spur !== spur) frageKamera();
+    try { const c = await mitFrist(faehig.p, 2000); wahl = { imageWidth: c.imageWidth.max, imageHeight: c.imageHeight.max }; } catch {}
+    try { return await mitFrist(ic.takePhoto(wahl), 8000); } catch (e) { if (!wahl) throw e; return mitFrist(ic.takePhoto(), 8000); }
+  };
+  const hoerZu = () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); const q = ac.createMediaStreamSource(strom); messer = ac.createAnalyser(); messer.fftSize = 4096; q.connect(messer); } catch { messer = null; } };
   function starteTon() {
     const typ = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
     const r = rek = new MediaRecorder(new MediaStream([ton()]), { mimeType: typ, audioBitsPerSecond: 96000 }), id = S.id(), start = beginn = Date.now(), f = fund.id, mikrofon = FK.verstaerkt() ? 'verstaerkt' : 'normal'; verlauf = []; let nr = 0;
@@ -40,15 +49,14 @@
     });
     r.onerror = () => FK.nachsehen(); r.start(2000);
     const t = ton(); t.onended = () => FK.nachsehen(); t.onmute = zeig; t.onunmute = zeig;
-    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); const q = ac.createMediaStreamSource(strom); messer = ac.createAnalyser(); messer.fftSize = 4096; q.connect(messer); } catch { messer = null; }
-    zeig();
+    hoerZu(); zeig();
   }
   async function halt() {
     if (rek) { const r = rek; if (r.state !== 'inactive') r.stop(); await Promise.race([r.fertig, new Promise(x => setTimeout(x, 3000))]); rek = null; }
     if (strom) { strom.getTracks().forEach(t => { t.onended = null; t.stop(); }); strom = null; } $('#bild').srcObject = null;
   }
   const bleibWach = async () => { try { wache = await navigator.wakeLock.request('screen'); } catch {} };
-  const starte = async () => { await oeffne(); if (mitTon) starteTon(); else { strom.getVideoTracks()[0].onended = () => FK.nachsehen(); zeig(); } };
+  const starte = async () => { await oeffne(); if (mitKamera) frageKamera(); if (mitTon) starteTon(); else { strom.getVideoTracks()[0].onended = () => FK.nachsehen(); zeig(); } };
   const stehtText = () => (mitTon ? 'Der Ton' : 'Die Kamera') + ' steht. Tippe auf „Fertig“ und öffne den Eintrag mit „Ergänzen“ neu.';
 
   FK.beginne = async (f, kameraAn, tonAn = true) => {
@@ -70,30 +78,41 @@
   };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && aktiv && !pause) { bleibWach(); setTimeout(FK.nachsehen, 1200); } });
 
-  const masse = async blob => { const u = URL.createObjectURL(blob), i = new Image(); try { i.src = u; await i.decode(); return [i.naturalWidth, i.naturalHeight]; } catch { return [0, 0]; } finally { URL.revokeObjectURL(u); } };
+  /* Größe aus dem Dateikopf (JPEG, PNG): Das ganze Bild zu öffnen dauert am iPhone zu lange. null = nicht erkannt */
+  FK.kopfMasse = async blob => {
+    try {
+      const d = new DataView(await blob.slice(0, 524288).arrayBuffer()); if (d.getUint32(0) === 0x89504E47) return [d.getUint32(16), d.getUint32(20)]; if (d.getUint16(0) !== 0xFFD8) return null;
+      for (let p = 2, quer = false; ;) {
+        const m = d.getUint16(p), n = d.getUint16(p + 2); if (m < 0xFF01) return null; if (m === 0xFFFF) { p++; continue; }
+        if (m === 0xFFE1 && d.getUint32(p + 4) === 0x45786966) { const t = p + 10, le = d.getUint16(t) === 0x4949, v = t + d.getUint32(t + 4, le); for (let i = 0; i < d.getUint16(v, le); i++) if (d.getUint16(v + 2 + i * 12, le) === 0x112) quer = d.getUint16(v + 10 + i * 12, le) > 4; }
+        if (m >= 0xFFC0 && m <= 0xFFCF && ![0xFFC4, 0xFFC8, 0xFFCC].includes(m)) { const h = d.getUint16(p + 5), b = d.getUint16(p + 7); return !b || !h ? null : quer ? [h, b] : [b, h]; }
+        p += 2 + n;
+      }
+    } catch { return null; }
+  };
+  const masse = async blob => { const kopf = await FK.kopfMasse(blob); if (kopf) return kopf; const u = URL.createObjectURL(blob), i = new Image(); try { i.src = u; await i.decode(); return [i.naturalWidth, i.naturalHeight]; } catch { return [0, 0]; } finally { URL.revokeObjectURL(u); } };
   const mitFrist = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(Error('zu langsam')), ms))]);
   FK.zeigSeite = (knopf, hinten) => { knopf.setAttribute('aria-pressed', !!hinten); knopf.textContent = hinten ? 'Rückseite' : 'Vorderseite'; };
   let istRueck = false; const rueck = b => { istRueck = b; FK.zeigSeite($('#rueckseite'), b); }; FK.rueckseite = () => rueck(!istRueck);
   async function sichere(blob, zeit, weg) {
     const [breite, hoehe] = await masse(blob);
     const foto = { id: S.id(), fund: fund.id, zeit, weg, breite, hoehe, rueckseite: istRueck, blob };
-    try { await S.put('fotos', foto); } catch { FK.melde('Foto nicht gespeichert. Ist der Speicher voll?'); return; }
-    rueck(false); await FK.zaehle(); FK.zeigLetztes(foto); $('#zahlFotos').textContent += breite ? `, zuletzt ${(breite * hoehe / 1e6).toFixed(1).replace('.', ',')} Megapixel` : '';
+    try { await S.put('fotos', foto); } catch { FK.melde('Foto nicht gespeichert. Ist der Speicher voll?'); return false; }
+    rueck(false); FK.zeigLetztes(foto); await FK.zaehle(); $('#zahlFotos').textContent += breite ? `, zuletzt ${(breite * hoehe / 1e6).toFixed(1).replace('.', ',')} Megapixel` : ''; return true;
   }
-  let fotoLauf = Promise.resolve();
+  /* Kamerabild als sofortige Vorschau, bis das echte Foto da ist */
+  const schnellbild = () => { const v = $('#bild'), f = 300 / Math.max(v.videoWidth, v.videoHeight, 1), c = document.createElement('canvas'); if (!v.videoWidth) return; c.width = v.videoWidth * f; c.height = v.videoHeight * f; c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); const nr = ++schnellNr; c.toBlob(b => { if (b && nr === schnellNr) FK.zeigVorab(b); }, 'image/jpeg', .8); };
+  let schnellNr = 0, fotoLauf = Promise.resolve(); FK.fotoFertig = () => fotoLauf.catch(() => {});
   FK.foto = () => fotoLauf = pause && !lebt() ? FK.besteQualitaetEnde() : macheFoto();
   const macheFoto = async () => {
     const zeit = Date.now(), spur = strom && strom.getVideoTracks()[0]; let blob, weg = 'foto'; if (!spur) return;
-    $('#blitz').classList.remove('an'); void $('#blitz').offsetWidth; $('#blitz').classList.add('an');
-    try {
-      const ic = new ImageCapture(spur); let wahl;
-      try { const c = await mitFrist(ic.getPhotoCapabilities(), 2000); wahl = { imageWidth: c.imageWidth.max, imageHeight: c.imageHeight.max }; } catch {}
-      try { blob = await mitFrist(ic.takePhoto(wahl), 8000); } catch (e) { if (!wahl) throw e; blob = await mitFrist(ic.takePhoto(), 8000); }
-    } catch {
+    $('#blitz').classList.remove('an'); void $('#blitz').offsetWidth; $('#blitz').classList.add('an'); try { schnellbild(); } catch { /* nur Vorschau */ }
+    try { blob = await machBild(spur); } catch {
       weg = 'videobild'; const v = $('#bild'), c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
       if (c.width) { c.getContext('2d').drawImage(v, 0, 0); blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .95)); }
     }
-    if (blob) await sichere(blob, zeit, weg); else FK.melde('Das Foto hat nicht geklappt. Bitte noch einmal.');
+    let da = false; if (blob) da = await sichere(blob, zeit, weg); else FK.melde('Das Foto hat nicht geklappt. Bitte noch einmal.');
+    schnellNr++; if (!da) await FK.keinFoto();
     FK.nachsehen();
   };
   FK.besteQualitaetStart = async () => { pause = true; zeig(); await halt(); zeig(); };
@@ -105,5 +124,16 @@
   FK.objektivName = () => lies('objektiv', '');
   /* Reihum: automatisch, dann jedes Objektiv, das die Kamera gemeldet hat. */
   FK.objektiv = () => { let l = []; try { l = JSON.parse(lies('objektive', '[]')); } catch {} const alle = ['', ...l], n = alle[(alle.indexOf(FK.objektivName()) + 1) % alle.length]; try { localStorage.setItem('objektiv', n); } catch {} };
+  /* Probe für die Einstellungen: Foto und drei Sekunden Ton, nichts davon wird gespeichert. */
+  FK.probeGeraete = async () => {
+    const e = { kamera: '', ton: '', sekunden: 0, megapixel: 0 }; if (aktiv) throw Error('Aufnahme läuft'); mitKamera = mitTon = true; kamera = '';
+    try {
+      await oeffne(); frageKamera(); hoerZu(); const teile = [], r = new MediaRecorder(new MediaStream([ton()])), fertig = new Promise(x => { r.onstop = x; }); r.ondataavailable = x => { if (x.data.size) teile.push(x.data); }; r.start(); let laut = -100;
+      for (let i = 0; i < 30; i++) { await new Promise(x => setTimeout(x, 100)); const db = FK.pegelDb(); if (db > laut) laut = db; }
+      r.stop(); await mitFrist(fertig, 3000).catch(() => {}); e.ton = !teile.length ? 'keine Aufnahme' : laut < stufe().leise ? 'kaum etwas zu hören' : '';
+      const t = Date.now(); try { const b = await machBild(strom.getVideoTracks()[0]), m = await masse(b); e.sekunden = (Date.now() - t) / 1000; e.megapixel = m[0] * m[1] / 1e6; if (!e.megapixel) e.kamera = 'kein Foto'; } catch { e.kamera = 'kein Foto'; }
+    } catch (x) { e.kamera = e.ton = x.name === 'NotAllowedError' ? 'nicht erlaubt' : 'startet nicht'; } finally { await halt(); messer = null; }
+    return e;
+  };
   FK.merkeSeite = hinten => rueck(!!hinten);
 })();

@@ -34,6 +34,9 @@
   <p class="klein">„Verstärkt“ ist viel lauter und für Gespräche am Tisch gedacht.</p>
   <button id="objektiv" class="knopf leise">Objektiv: automatisch</button>
   <p class="klein">Weitere Objektive stehen hier, sobald die Kamera einmal offen war.</p>
+  <button id="probe" class="knopf">Alles prüfen</button>
+  <p class="klein">Bevor du losfährst: probiert Kamera, Mikrofon und Platz aus. Nichts davon wird behalten.</p>
+  <div id="probeListe" aria-live="polite"></div>
 </main>
 
 <main id="anlegen" class="seite" hidden>
@@ -94,7 +97,7 @@
   <p class="hinweis">Ob ein Paket ankommt, kann die App nicht sehen. Schau am Mac nach und tippe erst dann „Auf dem Mac angekommen“ an. Lösche die Familie hier erst danach.</p>
 </main>
 
-<dialog id="wahl" aria-label="Neuer Eintrag"><button id="nurFotos" class="knopf gross"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto</button><button id="neuerFund" class="knopf gross"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto mit Tonaufnahme</button><button id="nurErzaehlen" class="knopf gross"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Nur erzählen</button><button id="wahlZu" class="knopf leise">Abbrechen</button></dialog>
+<dialog id="wahl" aria-label="Neuer Eintrag"><p id="platz" class="hinweis" role="status" hidden></p><button id="nurFotos" class="knopf gross"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto</button><button id="neuerFund" class="knopf gross"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto mit Tonaufnahme</button><button id="nurErzaehlen" class="knopf gross"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Nur erzählen</button><button id="wahlZu" class="knopf leise">Abbrechen</button></dialog>
 <dialog id="ansicht" aria-label="Foto">
   <div id="buehne"><div id="flaeche"><img id="bildGross" alt="Foto, antippen um eine Person zu markieren" draggable="false"></div></div>
   <div id="seitenteil">
@@ -113,6 +116,7 @@
 <script src="js/paket.js"></script>
 <script src="js/aufnahme.js"></script>
 <script src="js/ansicht.js"></script>
+<script src="js/probe.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

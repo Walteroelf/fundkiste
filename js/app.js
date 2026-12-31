@@ -1,5 +1,5 @@
 'use strict';
-FK.FASSUNG = '0.8';
+FK.FASSUNG = '0.9';
 (() => {
   const $ = s => document.querySelector(s), S = FK.S; let besuch, fund, meldeUhr, adressen = [];
   const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
@@ -74,20 +74,39 @@ FK.FASSUNG = '0.8';
   const zeigMerken = () => { const n = (fund.marken || []).length; $('#merken').textContent = n ? `Gemerkt: ${n}` : 'Merken'; };
   an('#merken', async () => { if (!FK.tonLaeuft()) { FK.melde('Der Ton läuft gerade nicht, es gibt nichts zu merken.'); return; } (fund.marken || (fund.marken = [])).push(Date.now()); zeigMerken(); try { await geaendert(); } catch { FK.melde('Nicht gespeichert. Ist der Speicher voll?'); } });
 
+  /* Gemerkte Stellen anhören. Es beginnt kurz davor: Den Stern tippt man erst an, wenn etwas schon gesagt ist. */
+  let toene = [], spieler = [], anKnopf = null;
+  const knopfAus = () => { if (anKnopf) anKnopf.setAttribute('aria-pressed', false); anKnopf = null; };
+  const hoerKnopf = (text, z, vor) => {
+    const { k, sekunde } = FK.imTon(z, toene); if (k < 0) return null; const b = el('button', 'knopf leise hoeren', `${text} ${Math.floor(sekunde / 60)}:${String(Math.floor(sekunde % 60)).padStart(2, '0')}`); b.setAttribute('aria-pressed', false); b.dataset.k = k;
+    b.onclick = () => { const a = spieler[k], war = anKnopf === b; if (!a) return; if (war) { a.pause(); return; } spieler.forEach(x => { if (x !== a) x.pause(); }); knopfAus(); anKnopf = b; b.setAttribute('aria-pressed', true);
+      const hin = () => { a.currentTime = Math.max(0, sekunde - vor); }; if (a.readyState) hin(); else a.addEventListener('loadedmetadata', hin, { once: true }); a.play().catch(() => { knopfAus(); FK.melde('Der Ton lässt sich nicht abspielen.'); }); }; return b;
+  };
+  /* Namen für die Vorschläge, die neuesten zuerst. Ein späterer Stammbaum käme hier dazu. */
+  const bekannteNamen = async () => {
+    const m = new Map(), alle = []; for (const f of await S.alle('funde', 'besuch', besuch.id)) alle.push(...await S.alle('fotos', 'fund', f.id));
+    for (const f of alle.sort((a, b) => b.zeit - a.zeit)) for (const p of f.personen || []) for (const x of p.meinungen || [{ name: p.name }]) { const name = (x.name || '').trim(), geboren = (x.geboren || '').trim(), s = name.toLowerCase(); if (name && !m.has(s + '|' + geboren)) m.set(s + '|' + geboren, { name, geboren }); }
+    const l = [...m.values()]; return l.filter(x => x.geboren || !l.some(y => y.geboren && y.name.toLowerCase() === x.name.toLowerCase()));
+  };
   async function zeigFund() {
     seite('fund'); $('#fundTitel').textContent = 'Nr. ' + fund.nr; $('#fundName').value = fund.name || ''; $('#klaeren').setAttribute('aria-pressed', !!fund.klaeren);
     const fotos = (await S.alle('fotos', 'fund', fund.id)).sort(nachZeit), weg = { foto: 'in der App', iphone: 'iPhone-Kamera', videobild: 'nur Videobild' };
     $('#fundFotos').replaceChildren(...fotos.map((f, i) => { const g = el('figure'), k = el('button', 'abzug foto'), b = el('img'), n = (f.personen || []).length; vorschau(b, f); b.alt = 'Foto ' + (i + 1); k.append(b); k.setAttribute('aria-label', `Foto ${i + 1} groß ansehen`);
-      k.onclick = () => FK.ansicht(f, ansichtWahl(false, async () => { await S.del('fotos', f.id); await geaendert(); }, () => { if (!$('#fund').hidden) zeigFund(); }));
+      k.onclick = () => FK.ansicht(f, ansichtWahl(false, async () => { await S.fotoWeg(f.id); await geaendert(); }, () => { if (!$('#fund').hidden) zeigFund(); }));
       g.append(k, el('figcaption', '', [f.rueckseite ? 'Rückseite' : '', n ? anz(n, 'Person', 'Personen') : '', weg[f.weg]].filter(Boolean).join(', '))); return g; }));
-    $('#fundTon').replaceChildren(...(await S.aufnahmen(fund.id)).map(t => { const a = el('audio'); a.controls = true; a.preload = 'metadata'; a.src = url(t.blob); return a; }));
+    toene = await S.aufnahmen(fund.id); knopfAus(); spieler = toene.map(t => { const a = el('audio'); a.controls = true; a.preload = 'metadata'; a.src = url(t.blob); a.onpause = () => { if (anKnopf && spieler[+anKnopf.dataset.k] === a) knopfAus(); }; return a; });
+    const stellen = [...(fund.marken || []).map(z => hoerKnopf('★', z, 5)), ...fotos.flatMap(f => (f.personen || []).map((p, i) => { const z = (p.zeiten || []).find(y => FK.imTon(y, toene).k >= 0), n = ((p.meinungen || [p])[0].name || '').trim(); return z ? hoerKnopf(n || `Person ${i + 1}`, z, 2) : null; }))].filter(Boolean);
+    $('#fundTon').replaceChildren(...spieler.flatMap((a, i) => { const s = stellen.filter(b => +b.dataset.k === i), r = el('div', 'reihe'); r.append(...s); return s.length ? [a, r] : [a]; }));
   }
-  FK.zaehle = async () => { $('#zahlFotos').textContent = anz((await S.alle('fotos', 'fund', fund.id)).length, 'Foto', 'Fotos') + ' in diesem Eintrag'; };
+  FK.zaehle = async () => { $('#zahlFotos').textContent = anz(await S.zahl('fotos', 'fund', fund.id), 'Foto', 'Fotos') + ' in diesem Eintrag'; };
 
   /* Kleines Bild neben dem Auslöser, antippen zeigt es groß */
   let letztes, letzteUrl;
-  FK.zeigLetztes = async f => { letztes = f; const u = f ? await FK.anzeigeUrl(f, 300) : ''; if (letztes !== f) { if (u) URL.revokeObjectURL(u); return; } if (letzteUrl) URL.revokeObjectURL(letzteUrl); letzteUrl = u; $('#letztes').hidden = !f; if (f) $('#letztes img').src = u; };
-  const ansichtWahl = (aufnahme, loeschen, zu) => ({ dabei: besuch.dabei, aufnahme, geaendert, frage, loeschen, zu });
+  const zeigKlein = u => { if (letzteUrl) URL.revokeObjectURL(letzteUrl); letzteUrl = u; $('#letztes').hidden = !u; if (u) $('#letztes img').src = u; };
+  FK.zeigVorab = b => { $('#letztes').classList.add('wartet'); zeigKlein(URL.createObjectURL(b)); };
+  FK.keinFoto = () => letztesLaden();
+  FK.zeigLetztes = async f => { letztes = f; $('#letztes').classList.remove('wartet'); const u = f ? await FK.anzeigeUrl(f, 300) : ''; if (letztes !== f) { if (u) URL.revokeObjectURL(u); return; } zeigKlein(u); };
+  const ansichtWahl = (aufnahme, loeschen, zu) => ({ dabei: besuch.dabei, aufnahme, namen: bekannteNamen, hoeren: aufnahme ? null : zeiten => zeiten.map(z => hoerKnopf('Anhören ab', z, 2)).filter(Boolean), geaendert, frage, loeschen, zu });
   const letztesLaden = async () => FK.zeigLetztes((await S.alle('fotos', 'fund', fund.id)).sort(nachZeit).pop());
   async function nimmAuf(kamera, neu, mitTon = true) {
     if (neu) { const nr = Math.max(besuch.letzteNr || 0, 0) + 1; fund = { id: S.id(), besuch: besuch.id, nr, zeit: Date.now(), name: '', klaeren: false }; besuch.letzteNr = nr; await S.put('funde', fund); }
@@ -95,21 +114,22 @@ FK.FASSUNG = '0.8';
     try { await FK.beginne(fund, kamera, mitTon); }
     catch (e) { await raeumLeerenFund(); await zeigBesuch(); FK.melde(e.name === 'NotAllowedError' ? 'Kamera oder Mikrofon ist nicht erlaubt. App schließen, neu öffnen und „Erlauben“ antippen.' : 'Kamera oder Mikrofon startet nicht: ' + (e.message || e.name)); }
   }
-  async function raeumLeerenFund() { if (!(await S.alle('fotos', 'fund', fund.id)).length && !(await S.alle('ton', 'fund', fund.id)).length) { if (besuch.letzteNr === fund.nr) { besuch.letzteNr--; await S.put('besuche', besuch); } await S.fundWeg(fund.id); } }
+  async function raeumLeerenFund() { if (!await S.zahl('fotos', 'fund', fund.id) && !await S.zahl('ton', 'fund', fund.id)) { if (besuch.letzteNr === fund.nr) { besuch.letzteNr--; await S.put('besuche', besuch); } await S.fundWeg(fund.id); } }
 
   an('#neuerBesuch', () => { seite('anlegen'); $('#besuchDabei').value = ''; $('#besuchName').value = ''; $('#besuchName').focus(); });
   an('#anlegenZurueck', zeigStart); an('#besuchZurueck', zeigStart); an('#fundZurueck', async () => { await nameSichern(); await zeigBesuch(); }); an('#sendenZurueck', () => { FK.fertigePakete = null; return zeigBesuch(); });
-  an('#besuchAnlegen', async () => { const zeit = Date.now(); besuch = { id: S.id(), name: $('#besuchName').value.trim().slice(0, 80) || 'Familie', dabei: $('#besuchDabei').value.trim().slice(0, 200), fragen: [], zeit, geaendert: zeit }; await S.put('besuche', besuch); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); await zeigBesuch(); });
+  an('#besuchAnlegen', async () => { const zeit = Date.now(); besuch = { id: S.id(), name: $('#besuchName').value.trim().slice(0, 80) || 'Familie', dabei: $('#besuchDabei').value.trim().slice(0, 200), fragen: [], zeit, geaendert: zeit }; await S.put('besuche', besuch); FK.dauerhaft(); await zeigBesuch(); });
   /* Dieselbe Auswahl für „Neuer Eintrag“ und „Ergänzen“ */
   let neuerEintrag = true;
+  const zeigWahl = neu => { neuerEintrag = neu; $('#platz').hidden = true; $('#wahl').showModal(); FK.platzFrei().then(frei => { $('#platz').hidden = frei >= 500e6; $('#platz').textContent = `Wenig Platz auf dem iPhone, noch etwa ${Math.max(0, Math.round(frei / 1e6))} MB. Sende fertige Familien an den Mac und lösche sie danach hier.`; }); };
   const waehle = (id, kamera, mitTon) => an(id, () => { $('#wahl').close(); return nimmAuf(kamera, neuerEintrag, mitTon); });
-  an('#neuerEintrag', () => { neuerEintrag = true; $('#wahl').showModal(); }); an('#ergaenzen', async () => { await nameSichern(); neuerEintrag = false; $('#wahl').showModal(); }); an('#wahlZu', () => $('#wahl').close());
+  an('#neuerEintrag', () => zeigWahl(true)); an('#ergaenzen', async () => { await nameSichern(); zeigWahl(false); }); an('#wahlZu', () => $('#wahl').close());
   waehle('#nurFotos', true, false); waehle('#neuerFund', true, true); waehle('#nurErzaehlen', false, true);
-  an('#einstellungenAuf', () => { seite('einstellungen'); zeigMikro(); zeigObjektiv(); }); an('#einstellungenZu', zeigStart);
+  an('#einstellungenAuf', () => { seite('einstellungen'); $('#probeListe').replaceChildren(); zeigMikro(); zeigObjektiv(); }); an('#einstellungenZu', zeigStart);
   an('#fertig', async () => { await FK.beende(); await geaendert(); await raeumLeerenFund(); await zeigBesuch(); });
   an('#ausloeser', async () => { const k = $('#ausloeser'); k.disabled = true; try { await FK.foto(); } finally { k.disabled = false; } });
   an('#objektiv', () => { FK.objektiv(); zeigObjektiv(); }); an('#rueckseite', FK.rueckseite); an('#mikrofon', () => { FK.verstaerkt(!FK.verstaerkt()); zeigMikro(); });
-  an('#letztes', () => FK.ansicht(letztes, ansichtWahl(true, async () => { await S.del('fotos', letztes.id); await geaendert(); await FK.zaehle(); await letztesLaden(); }, async () => { if ($('#aufnahme').hidden) return; await letztesLaden(); })));
+  an('#letztes', async () => { await FK.fotoFertig(); if (letztes && !$('#aufnahme').hidden) FK.ansicht(letztes, ansichtWahl(true, async () => { await S.fotoWeg(letztes.id); await geaendert(); await FK.zaehle(); await letztesLaden(); }, async () => { if ($('#aufnahme').hidden) return; await letztesLaden(); })); });
   /* iPhone-Kamera: Das Feld öffnet sich beim Antippen, der Ton wird davor sauber gespeichert. */
   /* „Schärfer neu aufnehmen“: Das neue Foto kommt dazu, das alte bleibt. */
   $('#besteDatei').onclick = () => { FK.merkeSeite(letztes && letztes.rueckseite); FK.besteQualitaetStart(); };
@@ -153,5 +173,6 @@ FK.FASSUNG = '0.8';
     navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(bereit).catch(() => { if (!da) $('#offline').textContent = 'Offline noch nicht bereit. Einmal mit Internet öffnen.'; });
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (da) $('#offline').textContent = 'Neue Fassung geladen. Schließ die App einmal und öffne sie neu.'; });
   }
+  FK.probeRest(); S.alle('besuche').then(l => { if (l.length) FK.dauerhaft(); }).catch(() => {});
   zeigStart().catch(e => FK.melde('Der Speicher lässt sich nicht öffnen: ' + e.message));
 })();

@@ -3,8 +3,9 @@
 (async () => {
   const erg = [], $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const warte = ms => new Promise(r => setTimeout(r, ms));
-  const bis = async (f, was, ms = 9000) => { const t = Date.now(); for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('wartet vergeblich: ' + was); await warte(60); } };
-  const test = async (n, f) => { try { await f(); erg.push([n, '']); } catch (e) { erg.push([n, String(e.message || e)]); } };
+  const bis = async (f, was, ms = 9000) => { const t = Date.now(); for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('wartet vergeblich: ' + was + (sicht('#meldung') ? ' [' + $('#meldung').textContent + ']' : '')); await warte(60); } };
+  const [n, teil] = location.search.slice(1).split(',').map(Number); let dran = teil !== 1;
+  const test = async (n, f) => { if (!dran) return; try { await f(); erg.push([n, '']); } catch (e) { erg.push([n, String(e.message || e)]); } };
   const ok = (b, m) => { if (!b) throw Error(m); };
   const sicht = s => { const e = $(s); return !!e && e.getClientRects().length > 0; };
   const tippe = async s => { await bis(() => sicht(s) && !$(s).disabled, s); $(s).click(); };
@@ -16,7 +17,6 @@
       ok(r.height >= 47.5 && r.width >= 47.5, `${wo}: „${e.textContent.trim() || e.id}“ nur ${Math.round(r.width)} x ${Math.round(r.height)}`);
       ok(r.left >= 0 && r.right <= innerWidth + .5, `${wo}: „${e.textContent.trim() || e.id}“ abgeschnitten`); } };
   const eintrag = async s => { await tippe('#neuerEintrag'); await tippe(s); };
-  const n = +location.search.slice(1);
 
   await test('Verbindung nach außen ist verboten', async () => {
     const c = $('meta[http-equiv="Content-Security-Policy"]').content;
@@ -237,5 +237,72 @@
     await tippe('#fragenListe .weg'); await bis(() => $('#frage').open, 'Nachfrage'); $('#frageNein').click(); await warte(150); ok((await familie()).fragen.length === 1, 'trotz Nein gelöscht');
     await eintrag('#nurFotos'); await bis(() => $('#lage').dataset.lage === 'ohne', 'ohne Ton'); ok(!sicht('#merken'), 'Merken ohne Ton'); await tippe('#fertig');
   });
-  await fetch('/ergebnis?' + n, { method: 'POST', body: JSON.stringify(erg) });
+  /* ---- Fassung 0.9: eigener Teil mit eigener Familie, läuft gleichzeitig mit dem ersten ---- */
+  dran = teil === 1;
+  await test('Vorbereiten: Familie mit bekannten Personen', async () => {
+    const c = document.createElement('canvas'); c.width = 400; c.height = 300; c.getContext('2d').fillRect(0, 0, 200, 300); const blob = await new Promise(r => c.toBlob(r, 'image/jpeg')), m = (name, geboren = '') => ({ x: .5, y: .5, meinungen: [{ name, geboren, sicher: true }] });
+    await FK.S.put('besuche', { id: 'neun', name: 'Familie Test', dabei: 'Anna', zeit: 1, letzteNr: 1 }); await FK.S.put('funde', { id: 'n1', besuch: 'neun', nr: 1, zeit: 1, name: '' }); await FK.S.put('fotos', { id: 'nf', fund: 'n1', zeit: 1, breite: 400, hoehe: 300, weg: 'foto', blob, personen: [m('Onkel Test', 'um 1920'), m('Otto')] });
+    await tippe('#einstellungenAuf'); await tippe('#einstellungenZu'); await tippe('.besuchKarte'); await bis(() => sicht('#neuerEintrag'), 'Familie');
+  });
+  await test('Vorschaubild kommt sofort, zu frühes Antippen öffnet das Foto von selbst', async () => {
+    await eintrag('#neuerFund'); await bis(() => $('#lage').dataset.lage === 'laeuft' && $('#bild').videoWidth > 0, 'Aufnahme'); await warte(500);
+    const alt = ImageCapture.prototype.takePhoto, v = (await alle('fotos')).length; ImageCapture.prototype.takePhoto = async function (x) { const b = await alt.call(this, x); await warte(2000); return b; };
+    try { const t = Date.now(); $('#ausloeser').click(); await bis(() => sicht('#letztes') && $('#letztes img').naturalWidth > 0, 'Vorschau', 1200); ok((await alle('fotos')).length === v, 'Test zu langsam: ' + (Date.now() - t)); $('#letztes').click(); await warte(100); ok(!$('#ansicht').open, 'Ansicht ohne Foto'); await bis(() => $('#ansicht').open, 'Ansicht'); ok((await alle('fotos')).length === v + 1, 'Foto fehlt'); await tippe('#ansichtZu'); } finally { ImageCapture.prototype.takePhoto = alt; }
+  });
+  await test('Auslöser ist frei, ohne das ganze Bild zu öffnen', async () => {
+    await bis(() => !$('#ausloeser').disabled, 'frei'); const alt = HTMLImageElement.prototype.decode, v = (await alle('fotos')).length; HTMLImageElement.prototype.decode = async function () { await warte(4000); return alt.call(this); };
+    try { $('#ausloeser').click(); await bis(async () => (await alle('fotos')).length === v + 1 && !$('#ausloeser').disabled, 'frei', 2500); } finally { HTMLImageElement.prototype.decode = alt; }
+    ok((await alle('fotos')).every(f => f.breite > 100 && f.hoehe > 100), 'Größe fehlt');
+  });
+  await test('Bildgröße aus dem Dateikopf, auch hochkant gedreht', async () => {
+    const c = document.createElement('canvas'); c.width = 60; c.height = 40; c.getContext('2d').fillRect(0, 0, 9, 9); const j = new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/jpeg'))).arrayBuffer());
+    for (const le of [false, true]) { const e = new DataView(new ArrayBuffer(36)); e.setUint16(0, 0xFFE1); e.setUint16(2, 34); [69, 120, 105, 102, 0, 0].forEach((x, i) => e.setUint8(4 + i, x)); e.setUint16(10, le ? 0x4949 : 0x4D4D); e.setUint16(12, 42, le); e.setUint32(14, 8, le); e.setUint16(18, 1, le); e.setUint16(20, 0x112, le); e.setUint16(22, 3, le); e.setUint32(24, 1, le); e.setUint16(28, 6, le);
+      const b = new Blob([j.slice(0, 2), e.buffer, j.slice(2)], { type: 'image/jpeg' }), i = new Image(); i.src = URL.createObjectURL(b); await i.decode(); const m = await FK.kopfMasse(b); ok(i.naturalWidth === 40 && m && m[0] === 40 && m[1] === 60, 'gedreht: ' + m); }
+    const g = await FK.kopfMasse(new Blob([j])); ok(g[0] === 60 && g[1] === 40, 'gerade: ' + g); ok(await FK.kopfMasse(new Blob(['kein Bild'])) === null, 'Unsinn erkannt');
+  });
+  await test('Vorschaubilder: gespeichert, nicht im Paket, mit dem Foto gelöscht', async () => {
+    await bis(async () => { const k = new Set((await alle('klein')).map(x => x.id)), f = await alle('fotos'); return f.length && f.every(x => k.has(x.id)); }, 'kleine Bilder'); const vor = await alle('fotos'); ok((await alle('klein')).every(k => k.blob.size > 0 && k.blob.size < 200000), 'zu groß');
+    await tippe('#letztes'); await tippe('#ansichtWeg'); await bis(() => $('#frage').open, 'Frage'); $('#frageJa').click(); await bis(() => !$('#ansicht').open, 'zu'); ok((await alle('fotos')).length === vor.length - 1 && (await alle('klein')).length === vor.length - 1, 'kleines Bild übrig');
+    const weg = vor.find(x => x.id && true), da = (await alle('fotos')).map(x => x.id), tot = vor.find(x => !da.includes(x.id)); ok(weg && tot, 'Test'); await FK.klein(tot); await warte(200); ok(!(await alle('klein')).some(k => k.id === tot.id), 'gelöschtes Foto lebt als kleines Bild weiter');
+  });
+  await test('Umstellen des Speichers behält alte Daten', async () => {
+    const auf = (v, f) => new Promise((res, rej) => { const o = indexedDB.open('umbauprobe', v); o.onupgradeneeded = e => f(o.result, e); o.onsuccess = () => res(o.result); o.onerror = () => rej(o.error); });
+    let d = await auf(1, x => { x.createObjectStore('besuche', { keyPath: 'id' }); x.createObjectStore('funde', { keyPath: 'id' }).createIndex('besuch', 'besuch'); for (const s of ['fotos', 'ton']) x.createObjectStore(s, { keyPath: 'id' }).createIndex('fund', 'fund'); });
+    await new Promise(r => { const t = d.transaction('besuche', 'readwrite'); t.objectStore('besuche').put({ id: 'x', name: 'alt' }); t.oncomplete = r; }); d.close();
+    d = await auf(2, (x, e) => FK.S.umbau(x, e.oldVersion)); const n = await new Promise(r => { d.transaction('besuche').objectStore('besuche').getAll().onsuccess = e => r(e.target.result); }); ok(n.length === 1 && n[0].name === 'alt' && d.objectStoreNames.contains('klein'), 'verloren'); d.close(); indexedDB.deleteDatabase('umbauprobe');
+  });
+  await test('Tippen speichert nicht bei jedem Buchstaben, die letzte Eingabe zählt', async () => {
+    await tippe('#merken'); await tippe('#letztes'); await bis(() => $('#ansicht').open, 'Ansicht'); await warte(200); aufBild(.5, .5); await bis(() => sicht('#karte'), 'Karte'); ok(!$('#karte .hoeren'), 'Anhören während der Aufnahme'); await warte(300);
+    const alt = FK.S.put; let n = 0; FK.S.put = async (s, x) => { if (s === 'fotos') { n++; await warte(100); } return alt(s, x); };
+    try { for (let i = 1; i <= 12; i++) { schreibe('#kName', 'Tante Probe'.slice(0, i)); await warte(5); } schreibe('#kGeboren', '1931'); await warte(700); } finally { FK.S.put = alt; }
+    const p = (await alle('fotos')).flatMap(f => f.personen || []).find(x => x.meinungen[0].name === 'Tante Probe'); ok(p && p.meinungen[0].geboren === '1931', 'letzte Eingabe fehlt'); ok(n <= 3, n + ' Speichervorgänge'); await tippe('#kZu'); await tippe('#ansichtZu');
+  });
+  await test('Bekannte Namen: Vorschlag antippen, passend gefiltert, nie aus anderer Familie', async () => {
+    await FK.S.put('besuche', { id: 'fremd', name: 'fremd', zeit: 1 }); await FK.S.put('funde', { id: 'ff', besuch: 'fremd', nr: 1, zeit: 1, name: '' }); await FK.S.put('fotos', { id: 'fp', fund: 'ff', zeit: 1, blob: new Blob(['x']), personen: [{ x: .5, y: .5, meinungen: [{ name: 'Fremder' }] }] });
+    try { await tippe('#ausloeser'); await bis(() => !$('#ausloeser').disabled, 'Foto'); await tippe('#letztes'); await bis(() => $('#ansicht').open, 'Ansicht'); await warte(200); aufBild(.3, .3); const v = () => $$('#kVorschlag button').map(k => k.textContent); await bis(() => v().length, 'Vorschläge'); passt('Karte mit Vorschlägen');
+      ok(v().includes('Tante Probe, 1931') && v().some(x => /^Onkel Test/.test(x)) && v().includes('Otto') && !v().some(x => /Fremder/.test(x)) && v().length <= 6, v().join(' | '));
+      schreibe('#kName', 'pro'); await bis(() => v().length === 1, 'Filter'); ok(v()[0] === 'Tante Probe, 1931', v().join()); $('#kVorschlag button').click(); await bis(() => $('#kName').value === 'Tante Probe' && $('#kGeboren').value === '1931', 'übernommen'); ok($('.marker').dataset.wie === 'vermutet' && !$$('#kVorschlag button').length, 'sicher oder Vorschlag noch da');
+      await bis(async () => (await alle('fotos')).flatMap(f => f.personen || []).filter(x => x.meinungen[0].name === 'Tante Probe' && x.meinungen[0].geboren === '1931').length === 2, 'gespeichert'); await tippe('#kZu'); aufBild(.7, .7); await bis(() => sicht('#karte'), 'zweite'); await warte(200); ok(!v().some(x => /Tante Probe/.test(x)), 'schon auf dem Foto'); await tippe('#kZu'); await tippe('#ansichtZu');
+    } finally { await FK.S.besuchWeg('fremd'); }
+  });
+  await test('Gemerkte Stellen und Personen antippen spielt genau dort', async () => {
+    await warte(6000); await tippe('#merken'); await warte(2300); await tippe('#fertig'); await bis(() => $('#fundListe .fund'), 'Liste'); $('#fundListe .fund').click(); await bis(() => $$('#fundTon .hoeren').length >= 4, 'Stellen'); passt('Eintrag mit Stellen'); const a = $('#fundTon audio');
+    const sterne = $$('#fundTon .hoeren').filter(k => /★/.test(k.textContent)), k = sterne[sterne.length - 1], s = k.textContent.match(/(\d+):(\d\d)/), soll = +s[1] * 60 + +s[2]; ok(sterne.length === 2, 'Sterne: ' + sterne.length); ok($$('#fundTon .hoeren').some(x => /Tante Probe/.test(x.textContent)), 'Person fehlt');
+    k.click(); await bis(() => !a.paused && a.currentTime > soll - 7, 'springt nicht: ' + a.currentTime + ' statt ' + soll); ok(a.currentTime < soll, 'zu spät: ' + a.currentTime); ok(k.getAttribute('aria-pressed') === 'true', 'nicht hervorgehoben'); k.click(); await bis(() => a.paused && k.getAttribute('aria-pressed') === 'false', 'hält nicht an');
+    const f = (await alle('fotos')).sort((x, y) => x.zeit - y.zeit), i = $$('#fundFotos .foto').length - 1; $$('#fundFotos .foto')[i].click(); await bis(() => $('#ansicht').open && $('.marker'), 'Ansicht'); $('.marker').click(); await bis(() => sicht('#karte .hoeren'), 'Anhören auf der Karte'); passt('Karte mit Anhören'); $('#karte .hoeren').click(); await bis(() => !a.paused, 'spielt'); ok(f.length && $('#karte .hoeren').getAttribute('aria-pressed') === 'true', 'nicht hervorgehoben'); await tippe('#kZu'); await tippe('#ansichtZu'); await bis(() => a.paused, 'spielt nach dem Schließen weiter'); await tippe('#fundZurueck');
+  });
+  await test('Wenig Platz: Hinweis vor der Aufnahme, sonst keiner', async () => {
+    const alt = navigator.storage.estimate; await tippe('#neuerEintrag'); await warte(200); ok(!sicht('#platz'), 'Hinweis ohne Grund'); await tippe('#wahlZu');
+    Object.defineProperty(navigator.storage, 'estimate', { configurable: true, value: async () => ({ quota: 1e9, usage: 7e8 }) }); try { await tippe('#neuerEintrag'); await bis(() => sicht('#platz') && /300 MB/.test($('#platz').textContent), 'Hinweis'); passt('Auswahl mit Hinweis'); await tippe('#wahlZu'); } finally { delete navigator.storage.estimate; } ok(navigator.storage.estimate === alt, 'Test');
+  });
+  await test('Alles prüfen: ehrliches Ergebnis, nichts bleibt gespeichert', async () => {
+    await tippe('#besuchZurueck'); await tippe('#einstellungenAuf'); const stand = async () => JSON.stringify(await Promise.all(['besuche', 'funde', 'fotos', 'ton', 'klein'].map(async s => (await alle(s)).length))), v = await stand(), mb = FK.PROBE_MB; FK.PROBE_MB = 10;
+    const lauf = async () => { await tippe('#probe'); await bis(() => $('#probe').disabled, 'läuft'); ok($('#einstellungenZu').disabled, 'Zurück während der Probe'); await bis(() => !$('#probe').disabled, 'fertig', 20000); return $('#probeListe').textContent; };
+    try { let t = await lauf(); passt('Probe'); ok(/Kamera: in Ordnung/.test(t) && /Mikrofon: in Ordnung/.test(t) && /Platz: in Ordnung/.test(t), t); ok(/Offline: /.test(t) && !/Alles bereit/.test(t), 'behauptet „bereit“ ohne Offline: ' + t); ok(!FK.strom(), 'Kamera noch an'); ok(await stand() === v, 'etwas blieb gespeichert');
+      Object.defineProperty(navigator.serviceWorker, 'controller', { configurable: true, value: {} }); t = await lauf(); ok(/Alles bereit/.test(t), t);
+      const put = FK.S.put; FK.S.put = async () => { throw new DOMException('voll', 'QuotaExceededError'); }; try { t = await lauf(); } finally { FK.S.put = put; } ok(/Platz: zu wenig/.test(t) && !/Alles bereit/.test(t), t); ok(await stand() === v, 'Rest nach vollem Speicher');
+      const g = navigator.mediaDevices.getUserMedia; navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('nein', 'NotAllowedError'); }; try { t = await lauf(); } finally { navigator.mediaDevices.getUserMedia = g; } ok(/nicht erlaubt/.test(t) && !/Alles bereit/.test(t), t);
+    } finally { FK.PROBE_MB = mb; delete navigator.serviceWorker.controller; } await tippe('#einstellungenZu');
+  });
+  await fetch('/ergebnis?' + (n + 3 * teil), { method: 'POST', body: JSON.stringify(erg) });
 })();

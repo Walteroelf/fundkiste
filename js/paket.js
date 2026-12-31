@@ -24,8 +24,9 @@
   const uhr = t => { const d = new Date(t); return zwei(d.getHours()) + zwei(d.getMinutes()) + zwei(d.getSeconds()); };
   const tag = t => { const d = new Date(t); return `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}`; };
   const endung = typ => /png/.test(typ) ? 'png' : /hei/.test(typ) ? 'heic' : /jpe?g/.test(typ) ? 'jpg' : /webm/.test(typ) ? 'webm' : /mp4|aac|m4a/.test(typ) ? 'm4a' : 'bin';
-  /* Wo liegt ein Zeitpunkt im Ton? */
-  const stelle = (z, ton, j) => { const k = ton.findIndex(t => z >= t.start && z <= t.ende + 2500); return { zeit: new Date(z).toISOString(), ton: k < 0 ? null : j.ton[k].datei, sekunde: k < 0 ? null : Math.round((z - ton[k].start) / 100) / 10 }; };
+  /* Wo liegt ein Zeitpunkt im Ton? k = welche Aufnahme (-1: keine) */
+  FK.imTon = (z, ton) => { const k = ton.findIndex(t => z >= t.start && z <= t.ende + 2500); return { k, sekunde: k < 0 ? null : Math.round((z - ton[k].start) / 100) / 10 }; };
+  const stelle = (z, ton, j) => { const { k, sekunde } = FK.imTon(z, ton); return { zeit: new Date(z).toISOString(), ton: k < 0 ? null : j.ton[k].datei, sekunde }; };
   const json = (name, x) => ({ name, zeit: Date.now(), blob: new Blob([JSON.stringify(x, null, 1)]) });
   /* Ergebnis: [{ name, blob }] , je Paket eine ZIP-Datei */
   FK.GRENZE = 40e6; /* AirDrop hängt bei großen Paketen */

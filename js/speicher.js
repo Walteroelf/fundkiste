@@ -3,13 +3,18 @@
 window.FK = {};
 FK.S = (() => {
   let db;
+  /* Nur ergänzen, nie löschen: Vorhandene Daten bleiben. „klein“ (ab 0.9) sind Vorschaubilder, sie lassen sich jederzeit neu machen. */
+  const umbau = (d, alt) => {
+    if (alt < 1) {
+      d.createObjectStore('besuche', { keyPath: 'id' });
+      d.createObjectStore('funde', { keyPath: 'id' }).createIndex('besuch', 'besuch');
+      for (const s of ['fotos', 'ton']) d.createObjectStore(s, { keyPath: 'id' }).createIndex('fund', 'fund');
+    }
+    if (alt < 2) d.createObjectStore('klein', { keyPath: 'id' }).createIndex('fund', 'fund');
+  };
   const auf = () => db ? Promise.resolve(db) : new Promise((res, rej) => {
-    const o = indexedDB.open('fundkiste', 1);
-    o.onupgradeneeded = () => {
-      o.result.createObjectStore('besuche', { keyPath: 'id' });
-      o.result.createObjectStore('funde', { keyPath: 'id' }).createIndex('besuch', 'besuch');
-      for (const s of ['fotos', 'ton']) o.result.createObjectStore(s, { keyPath: 'id' }).createIndex('fund', 'fund');
-    };
+    const o = indexedDB.open('fundkiste', 2);
+    o.onupgradeneeded = e => umbau(o.result, e.oldVersion);
     o.onerror = () => rej(o.error);
     o.onsuccess = () => { db = o.result; db.onclose = db.onversionchange = () => { try { db.close(); } catch {} db = null; }; res(db); };
   });
@@ -21,14 +26,19 @@ FK.S = (() => {
     });
   };
   return {
+    umbau,
+    zahl: (s, index, k) => lauf(s, 'readonly', t => t.objectStore(s).index(index).count(k)),
+    /* Vorschaubild nur ablegen, wenn es das Foto noch gibt */
+    kleinDazu: x => lauf(['fotos', 'klein'], 'readwrite', t => { t.objectStore('fotos').count(x.id).onsuccess = e => { if (e.target.result) t.objectStore('klein').put(x); }; }),
+    fotoWeg: id => lauf(['fotos', 'klein'], 'readwrite', t => { t.objectStore('fotos').delete(id); t.objectStore('klein').delete(id); }),
     id: () => Date.now().toString(36).padStart(9, '0') + '-' + Math.random().toString(36).slice(2, 8),
     put: (s, x) => lauf(s, 'readwrite', t => t.objectStore(s).put(x)),
     get: (s, k) => lauf(s, 'readonly', t => t.objectStore(s).get(k)),
     alle: (s, index, k) => lauf(s, 'readonly', t => index ? t.objectStore(s).index(index).getAll(k) : t.objectStore(s).getAll()),
     del: (s, k) => lauf(s, 'readwrite', t => { t.objectStore(s).delete(k); }),
     async fundWeg(id) {
-      const [f, t] = [await this.alle('fotos', 'fund', id), await this.alle('ton', 'fund', id)];
-      await lauf(['funde', 'fotos', 'ton'], 'readwrite', x => { f.forEach(y => x.objectStore('fotos').delete(y.id)); t.forEach(y => x.objectStore('ton').delete(y.id)); x.objectStore('funde').delete(id); });
+      const teile = {}; for (const s of ['fotos', 'ton', 'klein']) teile[s] = (await this.alle(s, 'fund', id)).map(y => y.id);
+      await lauf(['funde', 'fotos', 'ton', 'klein'], 'readwrite', x => { for (const s in teile) for (const y of teile[s]) x.objectStore(s).delete(y); x.objectStore('funde').delete(id); });
     },
     async besuchWeg(id) { for (const f of await this.alle('funde', 'besuch', id)) await this.fundWeg(f.id); await this.del('besuche', id); },
     /* Tonstücke zu ganzen Aufnahmen zusammensetzen, in der richtigen Reihenfolge */

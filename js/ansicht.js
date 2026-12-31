@@ -10,9 +10,20 @@
   const hin = (p, g) => g === 90 ? { x: 1 - p.y, y: p.x } : g === 180 ? { x: 1 - p.x, y: 1 - p.y } : g === 270 ? { x: p.y, y: 1 - p.x } : { x: p.x, y: p.y };
   const zurueck = (p, g) => hin(p, (360 - g) % 360);
 
+  /* Kleines Vorschaubild, ungedreht. Einmal gemacht, dann gespeichert. Nacheinander, sonst wird der Arbeitsspeicher knapp. */
+  const kleine = new WeakMap(); let reihe = Promise.resolve();
+  const machKlein = async f => {
+    const da = await S.get('klein', f.id); if (da) return da.blob; const u = URL.createObjectURL(f.blob);
+    try {
+      const i = new Image(); i.src = u; await i.decode(); const m = Math.min(1, 600 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * m); c.height = Math.round(i.naturalHeight * m); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+      const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .85)); if (!b) return f.blob; await S.kleinDazu({ id: f.id, fund: f.fund, blob: b }).catch(() => {}); return b;
+    } finally { URL.revokeObjectURL(u); }
+  };
+  FK.klein = f => { if (!kleine.has(f)) { const p = reihe.then(() => machKlein(f)).catch(() => f.blob); reihe = p; kleine.set(f, p); } return kleine.get(f); };
+
   /* Adresse für die Anzeige. Die Seite räumt sie mit URL.revokeObjectURL wieder weg. */
   FK.anzeigeUrl = async (foto, max = 2400) => {
-    const g = foto.drehung || 0, roh = URL.createObjectURL(foto.blob); if (!g) return roh;
+    const g = foto.drehung || 0, roh = URL.createObjectURL(max <= 600 ? await FK.klein(foto) : foto.blob); if (!g) return roh;
     try {
       const i = new Image(); i.src = roh; await i.decode();
       const f = Math.min(1, max / Math.max(i.naturalWidth, i.naturalHeight)), w = Math.round(i.naturalWidth * f), h = Math.round(i.naturalHeight * f), c = document.createElement('canvas');
@@ -25,8 +36,9 @@
   const meinungen = p => p.meinungen || (p.meinungen = [{ name: p.name || '', sicher: false, geboren: '', wer: '', notiz: '' }]);
   const wie = p => { const namen = new Set(meinungen(p).map(m => m.name.trim().toLowerCase()).filter(Boolean)); return !namen.size ? 'unbekannt' : namen.size === 1 && meinungen(p).some(m => m.sicher) ? 'sicher' : 'vermutet'; };
 
-  let foto, wahl, adresse, offen = -1, z = 1, tx = 0, ty = 0, kette = Promise.resolve();
-  const sichern = () => { const f = foto, w = wahl; kette = kette.then(async () => { await S.put('fotos', f); await w.geaendert(); }).catch(() => FK.melde('Nicht gespeichert. Ist der Speicher voll?')); return kette; };
+  let foto, wahl, adresse, offen = -1, z = 1, tx = 0, ty = 0, kette = Promise.resolve(), vorgemerkt = null, bekannt = [], mass = [0, 0], bildNr = 0;
+  /* Wartet schon ein Speichern, nimmt es die neueste Eingabe mit. Jedes Speichern schreibt das ganze Foto neu. */
+  const sichern = () => { const f = foto, w = wahl; if (vorgemerkt === f) return kette; vorgemerkt = f; kette = kette.then(async () => { vorgemerkt = null; await S.put('fotos', f); await w.geaendert(); }).catch(() => FK.melde('Nicht gespeichert. Ist der Speicher voll?')); return kette; };
   const liste = () => foto.personen || (foto.personen = []);
 
   function stelle() {
@@ -34,8 +46,8 @@
     tx = grenze(tx, -ux, ux); ty = grenze(ty, -uy, uy); f.style.transform = `translate(${tx}px, ${ty}px) scale(${z})`; f.style.setProperty('--gegen', 1 / z);
   }
   function passe() {
-    const i = $('#bildGross'), b = $('#buehne'); if (!i.naturalWidth) return;
-    const f = Math.min(b.clientWidth / i.naturalWidth, b.clientHeight / i.naturalHeight); $('#flaeche').style.width = i.naturalWidth * f + 'px'; $('#flaeche').style.height = i.naturalHeight * f + 'px'; stelle();
+    const i = $('#bildGross'), b = $('#buehne'), [w, h] = mass[0] ? mass : [i.naturalWidth, i.naturalHeight]; if (!w) return;
+    const f = Math.min(b.clientWidth / w, b.clientHeight / h); $('#flaeche').style.width = w * f + 'px'; $('#flaeche').style.height = h * f + 'px'; stelle();
   }
   function marken() {
     for (const m of document.querySelectorAll('.marker')) m.remove();
@@ -49,12 +61,19 @@
   /* Karte zu einer Person: alles freiwillig */
   function feld(titel, id, wert, max, hinweis, f) { const l = el('label', 'kfeld'), i = el('input'); i.type = 'text'; i.id = id; i.value = wert || ''; i.maxLength = max; i.placeholder = hinweis || ''; i.autocomplete = 'off'; i.oninput = () => f(i.value.trim()); l.append(el('span', '', titel), i); return l; }
   function knopf(text, an, f, id) { const k = el('button', 'knopf leise', text); if (id) k.id = id; if (an !== null) k.setAttribute('aria-pressed', an); k.onclick = f; return k; }
+  /* Vorschläge: wer in dieser Familie schon markiert ist, aber noch nicht auf diesem Foto. Quelle ist allein wahl.namen(). */
+  const gleich = s => s.trim().toLowerCase();
+  function vorschlaege(m, x, nimm) {
+    const hier = new Set(liste().flatMap(p => meinungen(p).map(y => gleich(y.name))).filter(Boolean)), t = gleich(m.name);
+    const passend = bekannt.filter(b => !hier.has(gleich(b.name)) && (!t || gleich(b.name).split(/\s+/).some(w => w.startsWith(t)) || gleich(b.name).startsWith(t))).slice(0, 6), r = el('div', 'reihe vorschlag'); r.id = 'kVorschlag' + x; r.hidden = !passend.length;
+    r.append(...passend.map(b => knopf(b.name + (b.geboren ? ', ' + b.geboren : ''), null, () => nimm(b)))); return r;
+  }
   function meinungBlock(p, m, n) {
-    const x = n ? String(n + 1) : '', b = el('div', 'meinung'), neu = () => { sichern(); marken(); }, stand = el('div', 'reihe');
+    const x = n ? String(n + 1) : '', b = el('div', 'meinung'), neu = () => { sichern(); marken(); }, tipps = () => vorschlaege(m, x, v => { m.name = v.name; if (!m.geboren) m.geboren = v.geboren; neu(); karte(); passe(); }), tippsNeu = () => b.querySelector('.vorschlag').replaceWith(tipps()), stand = el('div', 'reihe');
     if (n) b.append(el('p', 'andere', 'Andere Meinung'));
     const setze = v => { m.sicher = v; s.setAttribute('aria-pressed', v); v2.setAttribute('aria-pressed', !v); neu(); };
     const s = knopf('Sicher', !!m.sicher, () => setze(true), 'kSicher' + x), v2 = knopf('Vermutet', !m.sicher && !!m.name, () => setze(false), 'kVermutet' + x); stand.append(s, v2);
-    b.append(feld('Name', 'kName' + x, m.name, 80, '', v => { m.name = v; v2.setAttribute('aria-pressed', !m.sicher && !!v); neu(); }), stand, feld('Geboren', 'kGeboren' + x, m.geboren, 20, 'um 1920', v => { m.geboren = v; sichern(); }));
+    b.append(feld('Name', 'kName' + x, m.name, 80, '', v => { m.name = v; v2.setAttribute('aria-pressed', !m.sicher && !!v); neu(); tippsNeu(); }), tipps(), stand, feld('Geboren', 'kGeboren' + x, m.geboren, 20, 'um 1920', v => { m.geboren = v; sichern(); }));
     const leute = String(wahl.dabei || '').split(/\s*(?:[,;\/&]|\bund\b)\s*/).filter(Boolean);
     if (leute.length) { const r = el('div', 'reihe wer'); r.id = 'kWer' + x; r.append(el('span', '', 'Sagt wer:'), ...leute.map(name => knopf(name, m.wer === name, e => { m.wer = m.wer === name ? '' : name; for (const k of r.querySelectorAll('button')) k.setAttribute('aria-pressed', k.textContent === m.wer); sichern(); }))); b.append(r); }
     b.append(feld('Notiz', 'kNotiz' + x, m.notiz, 200, '', v => { m.notiz = v; sichern(); }));
@@ -64,7 +83,8 @@
     const k = $('#karte'), p = liste()[offen]; k.hidden = !p; $('#werkzeuge').hidden = !!p; if (!p) { k.replaceChildren(); return; }
     const fuss = el('div', 'reihe');
     fuss.append(knopf('Person löschen', null, async () => { if (!await wahl.frage(`Person ${offen + 1} löschen?`)) return; liste().splice(offen, 1); offen = -1; await sichern(); zeig(); }, 'kWeg'), knopf('Zurück zum Foto', null, () => { offen = -1; zeig(); }, 'kZu'));
-    k.replaceChildren(el('h2', '', `Person ${offen + 1}`), ...meinungen(p).map((m, n) => meinungBlock(p, m, n)), knopf('+ Andere Meinung', null, () => { meinungen(p).push({ name: '', sicher: false, geboren: '', wer: '', notiz: '' }); sichern(); karte(); passe(); }, 'kMeinung'), fuss);
+    const stellen = wahl.hoeren ? wahl.hoeren(p.zeiten || []) : [], anhoeren = el('div', 'reihe'); anhoeren.append(...stellen);
+    k.replaceChildren(el('h2', '', `Person ${offen + 1}`), ...(stellen.length ? [anhoeren] : []), ...meinungen(p).map((m, n) => meinungBlock(p, m, n)), knopf('+ Andere Meinung', null, () => { meinungen(p).push({ name: '', sicher: false, geboren: '', wer: '', notiz: '' }); sichern(); karte(); passe(); }, 'kMeinung'), fuss);
     k.scrollTop = 0;
   }
   const zeig = () => { marken(); karte(); passe(); };
@@ -100,18 +120,25 @@
   b.addEventListener('pointerup', e => los(e, false)); b.addEventListener('pointercancel', e => los(e, true));
 
   async function bild() {
-    const i = $('#bildGross'), neu = await FK.anzeigeUrl(foto), alt = adresse; adresse = neu; i.src = neu; try { await i.decode(); } catch { /* Anzeige folgt über onload */ } if (alt) URL.revokeObjectURL(alt); z = 1; tx = ty = 0; passe();
+    const i = $('#bildGross'), f = foto, nr = ++bildNr;
+    /* Erst das kleine Bild, damit man gleich tippen kann, dann das scharfe. */
+    for (const max of [600, 2400]) {
+      const neu = await FK.anzeigeUrl(f, max); if (nr !== bildNr) { URL.revokeObjectURL(neu); return; }
+      const alt = adresse; adresse = neu; if (max === 600) { mass = f.breite ? (f.drehung || 0) % 180 ? [f.hoehe, f.breite] : [f.breite, f.hoehe] : [0, 0]; }
+      i.src = neu; passe(); if (max === 600) marken(); try { await i.decode(); } catch { /* Anzeige folgt über onload */ } if (alt) URL.revokeObjectURL(alt); if (nr === bildNr) passe();
+    }
   }
-  /* w: { dabei, aufnahme, geaendert(), frage(text), loeschen(), zu() } */
+  /* w: { dabei, aufnahme, namen(), hoeren(zeiten), geaendert(), frage(text), loeschen(), zu() } */
   FK.ansicht = async (f, w) => {
     foto = f; wahl = w; offen = -1; z = 1; tx = ty = 0; finger.clear(); start = paar = null; $('#karte').hidden = true; $('#werkzeuge').hidden = false;
-    $('#besteKnopf').hidden = !w.aufnahme; $('#ansichtLage').hidden = !w.aufnahme; FK.zeigSeite($('#seiteKnopf'), f.rueckseite); $('#ansicht').showModal(); await bild(); zeig();
+    $('#besteKnopf').hidden = !w.aufnahme; $('#ansichtLage').hidden = !w.aufnahme; FK.zeigSeite($('#seiteKnopf'), f.rueckseite); $('#bildGross').removeAttribute('src'); mass = f.breite ? (f.drehung || 0) % 180 ? [f.hoehe, f.breite] : [f.breite, f.hoehe] : [0, 0]; bekannt = [];
+    $('#ansicht').showModal(); zeig(); if (w.namen) w.namen().then(l => { if (foto !== f) return; bekannt = l; if (offen >= 0 && !document.activeElement.closest('#karte')) zeig(); }).catch(() => {}); await bild();
   };
   FK.ansichtZu = () => { if ($('#ansicht').open) $('#ansicht').close(); };
   $('#bildGross').onload = passe; addEventListener('resize', () => { if ($('#ansicht').open) passe(); });
-  $('#ansicht').onclose = async () => { await kette; if (adresse) URL.revokeObjectURL(adresse); adresse = null; const w = wahl; if (w && w.zu) w.zu(); };
+  $('#ansicht').onclose = async () => { bildNr++; await kette; if (adresse) URL.revokeObjectURL(adresse); adresse = null; const w = wahl; if (w && w.zu) w.zu(); };
   $('#ansichtZu').onclick = FK.ansichtZu;
-  $('#drehen').onclick = async () => { foto.drehung = ((foto.drehung || 0) + 90) % 360; sichern(); await bild(); marken(); };
+  $('#drehen').onclick = async () => { foto.drehung = ((foto.drehung || 0) + 90) % 360; z = 1; tx = ty = 0; sichern(); await bild(); };
   $('#seiteKnopf').onclick = () => { foto.rueckseite = !foto.rueckseite; FK.zeigSeite($('#seiteKnopf'), foto.rueckseite); sichern(); };
   $('#ansichtWeg').onclick = async () => { if (!await wahl.frage('Dieses Foto löschen?')) return; await kette; await wahl.loeschen(); FK.ansichtZu(); };
 })();

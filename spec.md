@@ -1,4 +1,13 @@
-# Fundkiste – Spec (Fassung 0.8, 31.12.2026)
+# Fundkiste – Spec (Fassung 0.9, 31.12.2026)
+
+**Neu in 0.9 (Wunsch vom 31.12.2026)** – geht allem Älteren unten vor.
+- **Schneller nach dem Foto:** Das kleine Bild erscheint sofort (aus dem Kamerabild). Wer es zu früh antippt, kommt von selbst in die große Ansicht, sobald das Foto gespeichert ist. Die Bildgröße wird aus dem Dateikopf gelesen, nicht durch Öffnen des ganzen Bildes. Das gespeicherte Foto bleibt in voller Größe und unverändert.
+- **Kleine Vorschaubilder** liegen in einem eigenen Speicher („klein“). Sie gehen nie ins Paket und verschwinden mit dem Foto. Vorhandene Daten bleiben beim Umstellen erhalten.
+- Beim Tippen auf der Personenkarte wird höchstens ein Speichervorgang vorgemerkt, die letzte Eingabe geht nie verloren.
+- **Stellen anhören:** Beim Eintrag steht unter jeder Aufnahme, was gemerkt wurde (Stern) und wer dort markiert wurde. Antippen spielt ab kurz davor, noch einmal antippen hält an. Auf der Personenkarte genauso, aber nie während einer Aufnahme.
+- **Bekannte Namen:** Unter dem Namensfeld stehen Personen, die in dieser Familie schon markiert sind, höchstens sechs, beim Tippen passend gefiltert. Gleiche Namen mit anderem Geburtsjahr stehen getrennt da. Antippen übernimmt Name und Geburtsjahr, nie „Sicher“.
+- **Wenig Platz:** Sind laut iPhone weniger als 500 MB frei, steht das vor der Aufnahme in der Auswahl. Diese Angabe ist nur ein Anhalt.
+- **„Alles prüfen“** in den Einstellungen: macht ein Probefoto und drei Sekunden Ton, schreibt 100 MB zur Probe, fragt nach dauerhaftem Speicher und Offline-Betrieb. Nichts davon bleibt gespeichert. „Alles bereit“ steht nur da, wenn alles geklappt hat.
 
 **Neu in 0.8 (Wunsch vom 31.12.2026)** – geht allem Älteren unten vor. Regel: **Ein Knopf ist nur da, wenn man ihn gerade braucht.**
 - Die ganze App dreht sich mit ins Querformat. Beim Aufnehmen liegt das Bild links, die Knöpfe rechts.
