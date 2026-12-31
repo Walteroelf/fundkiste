@@ -1,4 +1,16 @@
-# Fundkiste – Spec (Fassung 0.7, 31.12.2026)
+# Fundkiste – Spec (Fassung 0.8, 31.12.2026)
+
+**Neu in 0.8 (Wunsch vom 31.12.2026)** – geht allem Älteren unten vor. Regel: **Ein Knopf ist nur da, wenn man ihn gerade braucht.**
+- Die ganze App dreht sich mit ins Querformat. Beim Aufnehmen liegt das Bild links, die Knöpfe rechts.
+- Die Art (Foto, Brief, Urkunde, Gegenstand) wird nicht mehr gewählt. Alte Angaben bleiben im Paket.
+- Beim Aufnehmen nur: Auslöser, letztes Foto, „Fertig“, Vorderseite/Rückseite, „Merken“ (nur mit Ton), „Fragen“ (nur wenn welche offen sind).
+- „Objektiv“ liegt in den Einstellungen. „Beste Qualität“ heißt jetzt „Schärfer neu aufnehmen“ und steht in der großen Ansicht des letzten Fotos. Das alte Foto bleibt.
+- Beim Eintrag ein einziger Knopf „Ergänzen“ mit derselben Auswahl wie „Neuer Eintrag“. Unter den Fotos keine Knöpfe: Foto antippen.
+- **Große Ansicht:** Personen markieren, „Drehen“ (Vierteldrehung, Original unverändert), Vorderseite/Rückseite, Löschen mit Nachfrage.
+- Eigener Zoom mit zwei Fingern: Das Bild wird größer, die Markierungen bleiben gleich groß.
+- Markierung: Ring mit Nummer. Durchgezogen = sicher, gestrichelt = vermutet oder umstritten, „?“ = unbekannt.
+- **Personenkarte:** Name, Sicher/Vermutet (ohne Wahl: vermutet), Geboren, Sagt wer (aus „Wer ist dabei?“), Notiz, „Andere Meinung“. Alles freiwillig. Läuft der Ton, wird die Stelle gemerkt.
+- Familienseite: oben „Wer ist dabei?“ und Fragen, dann „Neuer Eintrag“ und Liste, unten „Senden“. Familie löschen nur durch Wischen auf der Startseite.
 
 **Neu in 0.7 (Wunsch vom 31.12.2026)**
 - **Merken:** Knopf während der Tonaufnahme, hält den Zeitpunkt fest (`fund.json`: `merken` mit Tondatei und Sekunde). Ohne Ton gibt es ihn nicht.

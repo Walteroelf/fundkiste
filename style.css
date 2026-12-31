@@ -14,7 +14,7 @@ button:disabled { opacity: .5; }
 .knopf { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 6px 18px; text-align: center; border: 1px solid var(--gruen); border-radius: 4px; background: var(--gruen); color: var(--creme); }
 .knopf.leise { background: var(--karte); color: var(--tinte); border-color: var(--rand); }
 .knopf.gruen, .knopf.orange { background: var(--ziegel); border-color: var(--ziegel); color: #FFF6E6; }
-.knopf[aria-pressed=true], .arten button[aria-pressed=true] { background: var(--gold); border-color: var(--rand); color: var(--tinte); }
+.knopf[aria-pressed=true] { background: var(--gold); border-color: var(--rand); color: var(--tinte); }
 .gross { min-height: 72px; font-size: 21px; }
 
 .seite { max-width: 620px; min-height: 100vh; margin: 0 auto; padding: 0 16px calc(env(safe-area-inset-bottom) + 24px); display: flex; flex-direction: column; gap: 14px; }
@@ -57,14 +57,11 @@ label { margin-bottom: -8px; }
 #fundFotos { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 14px; padding: 6px 3px; }
 #fundFotos figure { margin: 0; } #fundFotos .abzug img { height: 170px; object-fit: contain; }
 #fundFotos figcaption { font-size: 14px; color: var(--leise); margin: 6px 0; text-align: center; }
-#fundFotos .knopf { width: 100%; min-height: 48px; padding: 0 4px; margin-bottom: 6px; }
+#fundFotos .foto { width: 100%; cursor: pointer; }
 #fundTon { display: flex; flex-direction: column; gap: 8px; } #fundTon audio { width: 100%; height: 48px; }
 .paar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .paar .knopf { padding: 6px 8px; }
 #besuchFuss { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
 
-.arten { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.arten button { min-width: 0; min-height: 52px; padding: 4px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--kante); border-radius: 3px; background: var(--karte); font-size: 13px; line-height: 1.1; }
-.arten .symbol { width: 21px; height: 21px; }
 
 #meldung { position: fixed; z-index: 9; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 12px); margin: 0; padding: 14px 16px; border: 2px solid var(--tinte); background: var(--gold); }
 #aufnahme { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--papier); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
@@ -83,8 +80,7 @@ label { margin-bottom: -8px; }
 #leiste .gross { min-height: 58px; }
 #zahlFotos { margin: 0; text-align: center; font-size: 14px; min-height: 1.4em; color: var(--leise); }
 #kameraReihe { display: grid; grid-template-columns: 1fr 80px 1fr; gap: 12px; align-items: center; }
-#kameraReihe2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-#kameraReihe .knopf, #kameraReihe2 .knopf { padding: 0 4px; margin: 0; min-height: 48px; font-size: 15px; }
+#kameraReihe .knopf { padding: 0 4px; margin: 0; min-height: 48px; font-size: 15px; }
 #letztesPlatz { display: grid; place-items: center; min-height: 72px; }
 #letztes { width: 72px; height: 72px; padding: 4px; background: #FFFDF6; border: 1px solid var(--rand); border-radius: 0; }
 #letztes img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -93,10 +89,6 @@ label { margin-bottom: -8px; }
 #helfer { display: flex; gap: 8px; } #helfer .knopf { flex: 1; min-height: 48px; padding: 0 4px; font-size: 15px; }
 .zeile { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; } .zeile .haken, .zeile input { flex: 1; min-width: 0; } .zeile .weg { flex: none; padding: 0 10px; font-size: 14px; }
 .haken { justify-content: flex-start; text-align: left; }
-#personenFlaeche { position: relative; width: fit-content; max-width: 100%; margin: 0 auto 12px; }
-#personenBild { display: block; max-width: 100%; max-height: 55vh; cursor: crosshair; }
-.marker { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--tinte); background: var(--gold); font-size: 15px; pointer-events: none; }
-.zahl { flex: none; width: 1.6em; text-align: center; }
 #fragenBlatt .knopf { margin-top: 0; }
 dialog .zeile .knopf { width: auto; margin-top: 0; }
 #besteDatei { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
@@ -104,5 +96,38 @@ dialog { width: min(420px, calc(100vw - 24px)); max-width: none; padding: 18px; 
 dialog::backdrop { background: rgb(43 38 32 / .7); }
 #wahl .knopf:first-child { margin-top: 0; }
 dialog p { margin: 0 0 14px; white-space: pre-line; } dialog .knopf { width: 100%; margin-top: 10px; }
-#lupe img { display: block; width: 100%; max-height: 62vh; object-fit: contain; background: #2B2620; } #lupe p { margin: 10px 0 0; text-align: center; }
+/* Große Ansicht: Bild oben, Knöpfe oder Karte unten; quer liegt das Bild links */
+#ansicht[open] { position: fixed; inset: 0; width: 100%; height: 100%; max-height: none; margin: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); border: 0; display: flex; flex-direction: column; background: var(--papier); }
+#buehne { flex: 1; min-height: 160px; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #2B2620; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#flaeche { position: relative; flex: none; --gegen: 1; }
+#bildGross { display: block; width: 100%; height: 100%; pointer-events: none; }
+.marker { position: absolute; width: 48px; height: 48px; margin: -24px 0 0 -24px; transform: scale(var(--gegen)); cursor: pointer; }
+.marker .ring { position: absolute; inset: 9px; border-radius: 50%; border: 2px solid #FFFDF6; box-shadow: 0 0 0 1.5px var(--tinte), inset 0 0 0 1.5px var(--tinte); }
+.marker[data-wie=vermutet] .ring, .marker[data-wie=unbekannt] .ring { border-style: dashed; box-shadow: none; background: rgb(43 38 32 / .2); }
+.marker .zahl { position: absolute; top: 37px; left: 50%; transform: translateX(-50%); padding: 0 5px; white-space: nowrap; font-size: 13px; line-height: 17px; background: var(--karte); border: 1px solid var(--tinte); }
+.marker.gewaehlt .ring { border-color: var(--gold); border-width: 4px; }
+#seitenteil { display: flex; flex-direction: column; gap: 8px; min-height: 0; max-height: 58%; padding: 8px 12px; }
+#ansichtKopf { display: flex; justify-content: space-between; align-items: center; gap: 10px; } #ansichtKopf .knopf { min-height: 48px; margin: 0 0 0 auto; width: auto; }
+#karte { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; } #karte > * { flex: none; }
+#karte h2 { font-size: 19px; font-weight: 400; margin: 0; }
+.kfeld { display: flex; align-items: center; gap: 8px; margin: 0; } .kfeld span { width: 5.2em; flex: none; font-size: 15px; } .kfeld input[type=text] { flex: 1; min-width: 0; min-height: 48px; }
+.meinung { display: flex; flex-direction: column; gap: 8px; } .andere { margin: 6px 0 0; border-top: 1px solid var(--kante); padding-top: 8px; }
+.reihe { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .reihe .knopf { flex: 1; min-width: 72px; }
+dialog .reihe .knopf, #karte .knopf, #werkzeuge .knopf { min-height: 48px; margin: 0; padding: 0 8px; width: auto; font-size: 15px; }
+#werkzeuge { display: flex; flex-direction: column; gap: 8px; } #werkzeuge p { margin: 0; text-align: center; }
+#ansichtLage { font-size: 15px; }
+@media (orientation: landscape) {
+  #ansicht[open] { flex-direction: row; }
+  #buehne { min-height: 0; }
+  #seitenteil { width: 300px; max-height: none; flex: none; }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  #aufnahme:not([hidden]) { display: grid; grid-template-columns: 1fr 250px; grid-template-rows: auto 1fr; padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+  #kopf { grid-column: 2; grid-row: 1; grid-template-columns: auto 1fr; } #pegel { grid-column: 1 / -1; width: 100%; }
+  #sucher { grid-column: 1; grid-row: 1 / -1; margin: 6px 0 6px 8px; }
+  #leiste { grid-column: 2; grid-row: 2; justify-content: flex-end; min-height: 0; overflow-y: auto; gap: 5px; }
+  #kameraReihe { grid-template-columns: 72px 1fr; gap: 6px; } #ausloeser { grid-column: 1 / -1; grid-row: 1; justify-self: center; width: 72px; height: 72px; }
+  #letztesPlatz { grid-column: 1; grid-row: 2; min-height: 0; } #rueckseite { grid-column: 2; grid-row: 2; }
+  #zahlFotos { font-size: 13px; }
+}
 @media (prefers-reduced-motion: reduce) { #blitz.an { animation: none; } .wisch > * { transition: none !important; } }

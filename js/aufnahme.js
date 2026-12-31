@@ -5,7 +5,7 @@
   let strom, rek, wache, ac, messer, beginn = 0, fund, mitKamera, mitTon = true, aktiv = false, pause = false, kameras = [], kamera = '', arbeit = Promise.resolve(), neustart, uhr;
   FK.strom = () => strom; FK.nimmtAuf = () => aktiv; FK.tonLaeuft = () => aktiv && mitTon && lebt();
 
-  const lage = (l, text) => { const e = $('#lage'); e.dataset.lage = l; e.textContent = text; };
+  const lage = (l, text) => { const e = $('#lage'); e.dataset.lage = l; e.textContent = text; $('#ansichtLage').textContent = text; };
   const min = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const ton = () => strom && strom.getAudioTracks()[0];
   /* Bei „Nur Fotos“ wird das Mikrofon gar nicht erst geöffnet, dann zählt nur die Kamera. */
@@ -25,7 +25,9 @@
     if (mitKamera) {
       $('#bild').srcObject = strom; $('#bild').play().catch(() => {});
       kameras = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && !/front|vorder|facetime|truedepth/i.test(d.label));
-      $('#objektiv').disabled = kameras.length < 2;
+      try { localStorage.setItem('objektive', JSON.stringify(kameras.map(k => k.label).filter(Boolean))); } catch {}
+      const w = kameras.find(k => k.label && k.label === FK.objektivName()), spur = strom.getVideoTracks()[0];
+      if (w && spur && spur.getSettings().deviceId !== w.deviceId && !kamera) { kamera = w.deviceId; strom.getTracks().forEach(t => t.stop()); await oeffne(); }
     }
   }
   function starteTon() {
@@ -51,7 +53,7 @@
 
   FK.beginne = async (f, kameraAn, tonAn = true) => {
     fund = f; mitKamera = kameraAn; mitTon = tonAn; $('#pegel').hidden = !tonAn; aktiv = true; pause = false; lage('aus', 'Startet …');
-    for (const s of ['#bild', '#arten', '#kameraReihe', '#kameraReihe2']) $(s).hidden = !kameraAn; $('#leise').hidden = true; rueck(false); $('#zuhoeren').hidden = kameraAn;
+    kamera = ''; for (const s of ['#bild', '#kameraReihe']) $(s).hidden = !kameraAn; $('#leise').hidden = true; rueck(false); $('#zuhoeren').hidden = kameraAn;
     try { await starte(); } catch (e) { await halt(); aktiv = false; throw e; }
     bleibWach(); clearInterval(uhr);
     uhr = setInterval(() => { zeig(); const db = mitTon && lebt() ? FK.pegelDb() : NaN;
@@ -99,8 +101,9 @@
     if (datei) await sichere(datei, Date.now(), 'iphone');
     if (!pause) return; pause = false; if (aktiv && !lebt()) { try { await halt(); await starte(); } catch { zeig(); FK.melde(stehtText()); } }
   };
-  FK.objektiv = async () => {
-    const jetzt = strom && strom.getVideoTracks()[0].getSettings().deviceId, i = kameras.findIndex(k => k.deviceId === jetzt), k = kameras[(i + 1) % kameras.length]; if (!k) return;
-    kamera = k.deviceId; pause = true; try { await halt(); await starte(); } finally { pause = false; zeig(); } $('#zahlFotos').textContent = k.label;
-  };
+  const lies = (k, sonst) => { try { return localStorage.getItem(k) || sonst; } catch { return sonst; } };
+  FK.objektivName = () => lies('objektiv', '');
+  /* Reihum: automatisch, dann jedes Objektiv, das die Kamera gemeldet hat. */
+  FK.objektiv = () => { let l = []; try { l = JSON.parse(lies('objektive', '[]')); } catch {} const alle = ['', ...l], n = alle[(alle.indexOf(FK.objektivName()) + 1) % alle.length]; try { localStorage.setItem('objektiv', n); } catch {} };
+  FK.merkeSeite = hinten => rueck(!!hinten);
 })();

@@ -24,6 +24,8 @@
   const uhr = t => { const d = new Date(t); return zwei(d.getHours()) + zwei(d.getMinutes()) + zwei(d.getSeconds()); };
   const tag = t => { const d = new Date(t); return `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}`; };
   const endung = typ => /png/.test(typ) ? 'png' : /hei/.test(typ) ? 'heic' : /jpe?g/.test(typ) ? 'jpg' : /webm/.test(typ) ? 'webm' : /mp4|aac|m4a/.test(typ) ? 'm4a' : 'bin';
+  /* Wo liegt ein Zeitpunkt im Ton? */
+  const stelle = (z, ton, j) => { const k = ton.findIndex(t => z >= t.start && z <= t.ende + 2500); return { zeit: new Date(z).toISOString(), ton: k < 0 ? null : j.ton[k].datei, sekunde: k < 0 ? null : Math.round((z - ton[k].start) / 100) / 10 }; };
   const json = (name, x) => ({ name, zeit: Date.now(), blob: new Blob([JSON.stringify(x, null, 1)]) });
   /* Ergebnis: [{ name, blob }] , je Paket eine ZIP-Datei */
   FK.GRENZE = 40e6; /* AirDrop hängt bei großen Paketen */
@@ -39,11 +41,13 @@
       let vorn = null;
       fotos.forEach((b, i) => {
         const datei = `foto-${zwei(i + 1)}_${uhr(b.zeit)}${b.rueckseite ? '_Rueckseite' : ''}.${endung(b.blob.type)}`, k = ton.findIndex(t => b.zeit >= t.start && b.zeit <= t.ende + 1000);
-        j.fotos.push({ datei, zeit: new Date(b.zeit).toISOString(), breite: b.breite, hoehe: b.hoehe, kamera: b.weg, personen: (b.personen || []).map((q, n) => ({ nummer: n + 1, name: q.name, x: q.x, y: q.y })), rueckseite: !!b.rueckseite, rueckseite_von: b.rueckseite ? vorn : null, waehrend_ton: k < 0 ? null : j.ton[k].datei, sekunde_im_ton: k < 0 ? null : Math.round((b.zeit - ton[k].start) / 100) / 10 });
+        j.fotos.push({ datei, zeit: new Date(b.zeit).toISOString(), breite: b.breite, hoehe: b.hoehe, kamera: b.weg, drehung: b.drehung || 0, personen: (b.personen || []).map((q, n) => ({ nummer: n + 1, x: q.x, y: q.y,
+          stellen: (q.zeiten || []).map(z => stelle(z, ton, j)).filter(s => s.ton).map(s => ({ ton: s.ton, sekunde: s.sekunde })),
+          meinungen: (q.meinungen || [{ name: q.name || '' }]).filter(m => m.name || m.geboren || m.notiz || m.wer).map(m => ({ name: m.name || '', sicher: !!m.sicher, geboren: m.geboren || '', wer: m.wer || '', notiz: m.notiz || '' })) })), rueckseite: !!b.rueckseite, rueckseite_von: b.rueckseite ? vorn : null, waehrend_ton: k < 0 ? null : j.ton[k].datei, sekunde_im_ton: k < 0 ? null : Math.round((b.zeit - ton[k].start) / 100) / 10 });
         if (!b.rueckseite) vorn = datei;
         d.push({ name: ordner + datei, blob: b.blob, zeit: b.zeit });
       });
-      j.merken = (f.marken || []).map(z => { const k = ton.findIndex(t => z >= t.start && z <= t.ende + 2500); return { zeit: new Date(z).toISOString(), ton: k < 0 ? null : j.ton[k].datei, sekunde: k < 0 ? null : Math.round((z - ton[k].start) / 100) / 10 }; });
+      j.merken = (f.marken || []).map(z => stelle(z, ton, j));
       d.push(json(ordner + 'fund.json', j)); voll.push({ f, d, g: d.reduce((s, x) => s + x.blob.size, 0) });
     }
     const p = FK.pakete(voll, grenze, x => x.g), r = [];

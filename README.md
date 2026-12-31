@@ -18,6 +18,7 @@ Alte Fotos, Briefe, Urkunden und Gegenstände bei einem Besuch aufnehmen und dab
 Reines HTML und JavaScript ohne fremde Bibliotheken. Tests: `python3 tests/pruefen.py` (braucht Chrome). Regeln: `spec.md`. Schriften kommen aus dem iPhone, nichts wird nachgeladen.
 
 ## Änderungen
+- **0.8** (31.12.2026): Querformat. Foto antippen: Zoom, Drehen, Personen mit Karte (Vermutung, Geburtsjahr, andere Meinung). Weniger Knöpfe: Art des Funds und „Familie löschen“ entfallen, „Objektiv“ liegt in den Einstellungen, „Beste Qualität“ heißt „Schärfer neu aufnehmen“.
 - **0.7** (31.12.2026): „Merken“ während der Aufnahme, „Wer ist dabei?“, Fragen zum Abhaken je Familie, Personen auf Fotos markieren.
 - **0.6** (30.12.2026): „Neue Familie“ und „Neuer Eintrag“ statt „Besuch“ und „Fund“. Beim neuen Eintrag wählt man zwischen Foto, Foto mit Tonaufnahme und Nur erzählen. Mikrofon liegt unter „Einstellungen“. Der Seitenknopf zeigt „Vorderseite“ oder „Rückseite“.
 - **0.5** (29.12.2026): Fehler behoben: „gesendet“ stand da, obwohl nichts angekommen war. „Auf dem Mac angekommen“ setzt jetzt nur noch der Mensch, alte Vermerke zählen nicht. Neu: Knopf „In iCloud speichern“ (eine Datei je Besuch). Funde und Besuche durch Wischen von rechts nach links löschen.

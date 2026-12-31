@@ -40,7 +40,7 @@ def paket(n):
         if 'Brief' not in f1: return 'Name des Funds fehlt im Ordner: ' + f1
         j = json.loads(z.read(next(x for x in namen if f1 in x and x.endswith('fund.json'))))
         if len(j['fotos']) != 3 or len(j['ton']) < 3 or not j['noch_klaeren']: return 'fund.json unvollständig: ' + json.dumps(j)
-        if j['art'] != 'Brief' or j['fotos'][1]['rueckseite_von'] != j['fotos'][0]['datei'] or j['fotos'][0]['rueckseite_von'] or 'Rueckseite' not in j['fotos'][1]['datei'] or j['ton'][0]['mikrofon'] != 'verstaerkt': return 'Art, Rückseite oder Mikrofon fehlt: ' + json.dumps(j)
+        if j['fotos'][1]['rueckseite_von'] != j['fotos'][0]['datei'] or j['fotos'][0]['rueckseite_von'] or 'Rueckseite' not in j['fotos'][1]['datei'] or j['ton'][0]['mikrofon'] != 'verstaerkt': return 'Rückseite oder Mikrofon fehlt: ' + json.dumps(j)
         for e in j['fotos'] + j['ton']:
             if not any(x.endswith(f1 + '/' + e['datei']) for x in namen): return 'fehlt: ' + e['datei']
         if not all(e.get('sekunde_im_ton') is not None and e.get('waehrend_ton') for e in j['fotos'][:2]): return 'Zeitbezug Foto zu Ton fehlt'
