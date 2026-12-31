@@ -1,4 +1,11 @@
-# Fundkiste – Spec (Fassung 0.6, 30.12.2026)
+# Fundkiste – Spec (Fassung 0.7, 31.12.2026)
+
+**Neu in 0.7 (Wunsch vom 31.12.2026)**
+- **Merken:** Knopf während der Tonaufnahme, hält den Zeitpunkt fest (`fund.json`: `merken` mit Tondatei und Sekunde). Ohne Ton gibt es ihn nicht.
+- **Wer ist dabei?** Freies Feld beim Anlegen der Familie, später änderbar.
+- **Fragen:** pro Familie eine Liste zum Abhaken, auch während der Aufnahme (der Ton läuft weiter). Löschen nur mit Nachfrage.
+- **Personen auf Fotos:** im Foto auf ein Gesicht tippen, es bekommt eine Nummer und auf Wunsch einen Namen. Geht beim Eintrag und am letzten Foto während der Aufnahme. Das Foto selbst bleibt unverändert.
+- „Wer ist dabei“ und Fragen stehen in `besuch…json`. Werden sie nach dem Senden geändert, gilt die Familie wieder als offen (der letzte Eintrag wird noch einmal mitgeschickt).
 
 **Neu in 0.6 (Wunsch vom 30.12.2026)** – geht den älteren Punkten unten vor:
 - Sichtbar heißt ein „Besuch“ jetzt **Familie** („Neue Familie“), ein „Fund“ jetzt **Eintrag** („Neuer Eintrag“). Gespeicherte Daten und Paketnamen bleiben gleich, damit nichts verloren geht und der Mac sie weiter lesen kann.

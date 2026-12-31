@@ -3,7 +3,7 @@
 (() => {
   const $ = s => document.querySelector(s), S = FK.S;
   let strom, rek, wache, ac, messer, beginn = 0, fund, mitKamera, mitTon = true, aktiv = false, pause = false, kameras = [], kamera = '', arbeit = Promise.resolve(), neustart, uhr;
-  FK.strom = () => strom; FK.nimmtAuf = () => aktiv;
+  FK.strom = () => strom; FK.nimmtAuf = () => aktiv; FK.tonLaeuft = () => aktiv && mitTon && lebt();
 
   const lage = (l, text) => { const e = $('#lage'); e.dataset.lage = l; e.textContent = text; };
   const min = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;

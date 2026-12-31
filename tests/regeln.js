@@ -85,7 +85,7 @@
   await test('„Fertig“ mitten im Foto: Foto geht nicht verloren', async () => {
     const alt = ImageCapture.prototype.takePhoto, v = (await alle('fotos')).length; ImageCapture.prototype.takePhoto = async function (x) { const b = await alt.call(this, x); await warte(700); return b; };
     try { $('#ausloeser').click(); await warte(50); await tippe('#fertig'); await bis(() => $('#fundListe .fund'), 'Liste'); ok((await alle('fotos')).length === v + 1, 'Foto fehlt'); } finally { ImageCapture.prototype.takePhoto = alt; }
-    $('#fundListe .fund').click(); await bis(() => $$('#fundFotos .weg').length === v + 1, 'Fotos'); const seiten = $$('#fundFotos figure button:not(.weg)').map(k => k.textContent).join(); ok(seiten === 'Vorderseite,Rückseite,Vorderseite,Vorderseite', 'Seiten: ' + seiten); $$('#fundFotos .weg')[v].click(); await bis(() => $('#frage').open, 'Frage'); $('#frageJa').click(); await bis(() => $$('#fundFotos .weg').length === v, 'gelöscht');
+    $('#fundListe .fund').click(); await bis(() => $$('#fundFotos .weg').length === v + 1, 'Fotos'); const seiten = $$('#fundFotos figure button:not(.weg):not(.personenAuf)').map(k => k.textContent).join(); ok(seiten === 'Vorderseite,Rückseite,Vorderseite,Vorderseite', 'Seiten: ' + seiten); $$('#fundFotos .weg')[v].click(); await bis(() => $('#frage').open, 'Frage'); $('#frageJa').click(); await bis(() => $$('#fundFotos .weg').length === v, 'gelöscht');
     await tippe('#ergaenzen'); await bis(() => $('#lage').dataset.lage === 'laeuft', 'Ergänzen');
   });
   await test('Speicher voll: deutliche Meldung', async () => {
@@ -181,6 +181,30 @@
     ok((await alle('besuche')).length === 1 && (await alle('fotos')).length === 3, 'trotz Nein gelöscht');
     await tippe('#besuchLoeschen'); await bis(() => $('#frage').open, 'Frage'); $('#frageJa').click(); await bis(async () => !(await alle('besuche')).length, 'weg');
     for (const s of ['funde', 'fotos', 'ton']) ok(!(await alle(s)).length, 'Reste in ' + s);
+  });
+  await test('Wer ist dabei, Fragen, Merken, Personen auf Fotos', async () => {
+    const familie = async () => (await alle('besuche'))[0], eins = async () => (await alle('funde'))[0], foto = async () => (await alle('fotos'))[0];
+    await tippe('#neuerBesuch'); $('#besuchName').value = 'Familie Test'; $('#besuchDabei').value = 'Anna, Bernd'; passt('Neue Familie'); await tippe('#besuchAnlegen');
+    await bis(() => sicht('#frageNeu'), 'Fragen'); ok((await familie()).dabei === 'Anna, Bernd' && $('#dabei').value === 'Anna, Bernd', 'dabei fehlt');
+    $('#frageNeu').value = '<img src=x onerror=window.BOESE2=1> Wann?'; await tippe('#frageDazu'); await bis(() => $$('#fragenListe .haken').length === 1, 'Frage'); ok(!window.BOESE2 && !$('#fragenListe img'), 'Frage wurde ausgeführt'); ok($('#frageNeu').value === '', 'Feld nicht leer'); passt('Familie mit Frage');
+    await eintrag('#neuerFund'); await bis(() => $('#lage').dataset.lage === 'laeuft' && $('#bild').videoWidth > 0, 'Aufnahme'); await warte(2300); passt('Aufnahme mit Merken');
+    ok($('#fertig').getBoundingClientRect().bottom <= innerHeight && $('#ausloeser').getBoundingClientRect().bottom <= innerHeight, 'Knöpfe nicht sichtbar'); ok($('#sucher').getBoundingClientRect().height > 150, 'Kamerabild zu klein: ' + $('#sucher').getBoundingClientRect().height);
+    await tippe('#merken'); await warte(150); await tippe('#merken'); await bis(async () => ((await eins()).marken || []).length === 2, 'zwei Marken'); ok($('#merken').textContent === 'Gemerkt: 2', $('#merken').textContent);
+    ok($('#fragenAuf').textContent === 'Fragen: 1 offen', $('#fragenAuf').textContent); await tippe('#fragenAuf'); await bis(() => $('#fragen').open, 'Fragen offen'); passt('Fragen beim Aufnehmen'); $('#fragen .haken').click(); await bis(async () => (await familie()).fragen[0].erledigt, 'abgehakt'); await tippe('#fragenZu'); ok($('#lage').dataset.lage === 'laeuft', 'Ton gestört');
+    await tippe('#ausloeser'); await bis(async () => (await alle('fotos')).length === 1 && sicht('#letztes'), 'Foto'); const vorher = (await foto()).blob.size;
+    await tippe('#letztes'); await tippe('#lupePersonen'); await bis(() => $('#personen').open && $('#personenBild').naturalWidth > 0 && $('#personenBild').getBoundingClientRect().width > 50, 'Personen'); await warte(150);
+    const r = $('#personenBild').getBoundingClientRect(); $('#personenBild').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + r.width / 4, clientY: r.top + r.height / 2 }));
+    await bis(async () => ((await foto()).personen || []).length === 1, 'Person'); const p = (await foto()).personen[0]; ok(Math.abs(p.x - .25) < .02 && Math.abs(p.y - .5) < .02, 'Stelle: ' + p.x + ' ' + p.y);
+    const name = $('#personenListe input'); name.value = 'Onkel Test'; name.dispatchEvent(new Event('input')); await bis(async () => (await foto()).personen[0].name === 'Onkel Test', 'Name'); passt('Personen'); ok((await foto()).blob.size === vorher, 'Foto verändert');
+    await tippe('#personenZu'); await tippe('#fertig'); await bis(() => $('#fundListe .fund'), 'Liste');
+    const text = await (await FK.packe(await familie()))[0].text(), teile = ['"dabei": "Anna, Bernd"', '"fragen"', '"erledigt": true', '"merken"', '"personen"', 'Onkel Test'];
+    for (const t of teile) ok(text.includes(t), 'fehlt im Paket: ' + t); ok(/"merken": \[\s*\{\s*"zeit": "[^"]*",\s*"ton": "ton-01[^"]*",\s*"sekunde": \d/.test(text), 'Marke ohne Ton und Sekunde');
+    const f = await eins(); f.angekommen = Date.now(); await FK.S.put('funde', f); await tippe('#besuchZurueck'); await bis(() => $('.stempel')?.textContent === 'auf dem Mac', 'Stempel'); await tippe('.besuchKarte');
+    await bis(() => sicht('#dabei'), 'Familie'); await warte(20); $('#dabei').value = 'Anna'; $('#dabei').dispatchEvent(new Event('change')); await warte(200); await tippe('#besuchZurueck'); await bis(() => $('.stempel') && $('.stempel').textContent !== 'auf dem Mac', 'Änderung nicht bemerkt'); await tippe('.besuchKarte');
+    await tippe('#senden'); await bis(() => $$('#paketListe .paket').length === 1, 'noch einmal senden'); await tippe('#sendenZurueck');
+    await tippe('#fragenListe .weg'); await bis(() => $('#frage').open, 'Nachfrage'); $('#frageNein').click(); await warte(150); ok((await familie()).fragen.length === 1, 'trotz Nein gelöscht');
+    await tippe('#fundListe .fund'); await tippe('#fundFotos .personenAuf'); await bis(() => $('#personenListe .weg'), 'Person'); await tippe('#personenListe .weg'); await bis(() => $('#frage').open, 'Nachfrage'); $('#frageJa').click(); await bis(async () => !(await foto()).personen.length, 'Person weg'); await tippe('#personenZu'); await tippe('#fundZurueck');
+    await eintrag('#nurFotos'); await bis(() => $('#lage').dataset.lage === 'ohne', 'ohne Ton'); ok(!sicht('#merken'), 'Merken ohne Ton'); await tippe('#fertig');
   });
   await fetch('/ergebnis?' + n, { method: 'POST', body: JSON.stringify(erg) });
 })();

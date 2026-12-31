@@ -1,10 +1,10 @@
 'use strict';
-FK.FASSUNG = '0.6';
+FK.FASSUNG = '0.7';
 (() => {
   const $ = s => document.querySelector(s), S = FK.S; let besuch, fund, meldeUhr, adressen = [];
   const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
   const url = b => { const u = URL.createObjectURL(b); adressen.push(u); return u; };
-  const seite = id => { for (const m of document.querySelectorAll('main')) m.hidden = m.id !== id; adressen.forEach(u => URL.revokeObjectURL(u)); adressen = []; for (const l of ['#fundListe', '#fundFotos', '#fundTon', '#paketListe']) $(l).replaceChildren(); scrollTo(0, 0); };
+  const seite = id => { for (const m of document.querySelectorAll('main')) m.hidden = m.id !== id; adressen.forEach(u => URL.revokeObjectURL(u)); adressen = []; for (const l of ['#fundListe', '#fundFotos', '#fundTon', '#paketListe', '#fragenListe', '#fragenBlatt']) $(l).replaceChildren(); scrollTo(0, 0); };
   const tag = t => new Date(t).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
   const anz = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
   const nachZeit = (a, b) => a.zeit - b.zeit;
@@ -16,7 +16,9 @@ FK.FASSUNG = '0.6';
   const geaendert = async (mitFund = true) => { besuch.geaendert = Date.now(); await S.put('besuche', besuch); if (mitFund) { fund.geaendert = Date.now(); await S.put('funde', fund); } };
   /* Ob ein Paket ankam, kann die App nicht wissen. „Angekommen“ setzt nur der Mensch, der am Mac nachgesehen hat. */
   const daMac = f => !!f.angekommen && f.angekommen >= (f.geaendert || 0);
-  const offene = async b => (await S.alle('funde', 'besuch', b.id)).filter(f => !daMac(f)).length;
+  /* Wurden „Wer ist dabei“ oder Fragen nach dem Senden geändert, muss der letzte Eintrag noch einmal mit. */
+  const offeneFunde = async b => { const alle = (await S.alle('funde', 'besuch', b.id)).sort((x, y) => x.nr - y.nr), o = alle.filter(f => !daMac(f)); if (!o.length && alle.length && (b.infoZeit || 0) > Math.max(...alle.map(f => f.angekommen || 0))) o.push(alle[alle.length - 1]); return o; };
+  const offene = async b => (await offeneFunde(b)).length;
 
   const zeigMikro = () => { const v = FK.verstaerkt(); $('#mikrofon').setAttribute('aria-pressed', v); $('#mikrofon').textContent = 'Mikrofon: ' + (v ? 'verstärkt' : 'normal'); };
   const zeigArt = () => { for (const k of document.querySelectorAll('.arten button')) k.setAttribute('aria-pressed', k.dataset.art === fund.art); };
@@ -51,15 +53,50 @@ FK.FASSUNG = '0.6';
       d.append(el('span', 'nr', `Nr. ${f.nr}${f.art ? ', ' + f.art : ''}`)); if (f.name) d.append(el('span', 'hand', f.name)); d.append(el('small', '', `${anz(fotos.length, 'Foto', 'Fotos')}, ${toene.length ? `Ton ${Math.floor(sek / 60)}:${String(Math.round(sek % 60)).padStart(2, '0')}` : 'ohne Ton'}${daMac(f) ? ', auf dem Mac' : ''}`)); if (f.klaeren) d.append(el('span', 'marke', 'Noch klären'));
       k.append(i, d); k.onclick = () => { fund = f; zeigFund(); }; karten.push(wischbar(k, async () => { await S.fundWeg(f.id); await geaendert(false); $('#senden').disabled = !(await S.alle('funde', 'besuch', besuch.id)).length; return true; }));
     }
-    $('#fundListe').replaceChildren(...karten); $('#senden').disabled = !funde.length;
+    $('#fundListe').replaceChildren(...karten); $('#senden').disabled = !funde.length; $('#dabei').value = besuch.dabei || ''; $('#frageNeu').value = ''; zeigFragen();
   }
+  /* Fragen je Familie: auf der Familienseite und während der Aufnahme */
+  const fragen = () => besuch.fragen || (besuch.fragen = []);
+  const infoNeu = async () => { besuch.infoZeit = besuch.geaendert = Date.now(); await S.put('besuche', besuch); };
+  const offenText = () => { const n = fragen().filter(x => !x.erledigt).length; $('#fragenAuf').textContent = n ? `Fragen: ${n} offen` : 'Fragen'; };
+  const haken = x => { const k = el('button', 'knopf leise haken', (x.erledigt ? '☑ ' : '☐ ') + x.text); k.setAttribute('aria-pressed', !!x.erledigt); k.onclick = async () => { x.erledigt = !x.erledigt; k.setAttribute('aria-pressed', x.erledigt); k.textContent = (x.erledigt ? '☑ ' : '☐ ') + x.text; offenText(); await infoNeu(); }; return k; };
+  function zeigFragen() {
+    $('#fragenListe').replaceChildren(...fragen().map(x => { const z = el('div', 'zeile'), w = el('button', 'knopf leise weg', 'Löschen'); w.onclick = async () => { if (!await frage('Diese Frage löschen?')) return; besuch.fragen = fragen().filter(y => y !== x); await infoNeu(); zeigFragen(); }; z.append(haken(x), w); return z; }));
+  }
+  const frageDazu = async () => { const t = $('#frageNeu').value.trim().slice(0, 160); if (!t) return; $('#frageNeu').value = ''; fragen().push({ id: S.id(), text: t, erledigt: false }); await infoNeu(); zeigFragen(); };
+  an('#frageDazu', frageDazu); $('#frageNeu').onkeydown = e => { if (e.key === 'Enter') frageDazu(); };
+  $('#dabei').onchange = async () => { besuch.dabei = $('#dabei').value.trim().slice(0, 200); await infoNeu(); };
+  an('#fragenAuf', () => { $('#fragenBlatt').replaceChildren(...(fragen().length ? fragen().map(haken) : [el('p', '', 'Noch keine Fragen. Du schreibst sie auf der Seite der Familie dazu.')])); $('#fragen').showModal(); });
+  an('#fragenZu', () => $('#fragen').close());
+
+  /* Merken hält nur den Zeitpunkt fest; der Mac findet damit die Stelle im Ton. */
+  const zeigMerken = () => { const n = (fund.marken || []).length; $('#merken').textContent = n ? `Gemerkt: ${n}` : 'Merken'; };
+  an('#merken', async () => { if (!FK.tonLaeuft()) { FK.melde('Der Ton läuft gerade nicht, es gibt nichts zu merken.'); return; } (fund.marken || (fund.marken = [])).push(Date.now()); zeigMerken(); try { await geaendert(); } catch { FK.melde('Nicht gespeichert. Ist der Speicher voll?'); } });
+
+  /* Personen auf Fotos: Stelle als Anteil von Breite und Höhe, das Foto bleibt unverändert. */
+  let personenFoto, personenUrl, personenDanach;
+  const personSichern = async () => { try { await S.put('fotos', personenFoto); await geaendert(); } catch { FK.melde('Nicht gespeichert. Ist der Speicher voll?'); } };
+  function zeigPersonen() {
+    const l = personenFoto.personen || [];
+    for (const m of document.querySelectorAll('.marker')) m.remove();
+    l.forEach((p, i) => { const m = el('span', 'marker', i + 1); m.style.left = p.x * 100 + '%'; m.style.top = p.y * 100 + '%'; $('#personenFlaeche').append(m); });
+    $('#personenListe').replaceChildren(...l.map((p, i) => { const z = el('div', 'zeile'), n = el('input'), w = el('button', 'knopf leise weg', 'Löschen'); n.type = 'text'; n.maxLength = 80; n.value = p.name; n.placeholder = 'Name'; n.setAttribute('aria-label', `Wer ist Nummer ${i + 1}?`);
+      n.oninput = () => { p.name = n.value.trim(); personSichern(); }; w.onclick = async () => { if (!await frage(`Person ${i + 1} löschen?`)) return; l.splice(i, 1); await personSichern(); zeigPersonen(); }; z.append(el('span', 'zahl', i + 1), n, w); return z; }));
+  }
+  const oeffnePersonen = (f, danach) => { personenFoto = f; personenDanach = danach; personenUrl = URL.createObjectURL(f.blob); $('#personenBild').src = personenUrl; zeigPersonen(); $('#personen').showModal(); };
+  $('#personen').onclose = () => { URL.revokeObjectURL(personenUrl); if (personenDanach) personenDanach(); };
+  $('#personenBild').onclick = async e => { const r = e.target.getBoundingClientRect(), teil = v => Math.round(Math.max(0, Math.min(1, v)) * 1000) / 1000; (personenFoto.personen || (personenFoto.personen = [])).push({ x: teil((e.clientX - r.left) / r.width), y: teil((e.clientY - r.top) / r.height), name: '', zeit: Date.now() }); zeigPersonen(); await personSichern(); };
+  an('#personenZu', () => $('#personen').close());
+  an('#lupePersonen', () => { $('#lupe').close(); oeffnePersonen(letztes); });
+
   async function zeigFund() {
     seite('fund'); $('#fundTitel').textContent = 'Nr. ' + fund.nr; $('#fundName').value = fund.name || ''; $('#klaeren').setAttribute('aria-pressed', !!fund.klaeren); zeigArt();
     const fotos = (await S.alle('fotos', 'fund', fund.id)).sort(nachZeit), weg = { foto: 'in der App', iphone: 'iPhone-Kamera', videobild: 'nur Videobild' };
     $('#fundFotos').replaceChildren(...fotos.map((f, i) => { const g = el('figure'), a = el('span', 'abzug'), b = el('img'), x = el('button', 'knopf leise weg', 'Löschen'), r = el('button', 'knopf leise'); FK.zeigSeite(r, f.rueckseite); a.append(b); vorschau(b, f.blob);
       r.onclick = async () => { f.rueckseite = !f.rueckseite; await S.put('fotos', f); await geaendert(); FK.zeigSeite(r, f.rueckseite); }; b.alt = 'Foto ' + (i + 1);
       x.onclick = async () => { if (await frage(`Foto ${i + 1} löschen?`)) { await S.del('fotos', f.id); await geaendert(); zeigFund(); } };
-      g.append(a, el('figcaption', '', weg[f.weg]), r, x); return g; }));
+      const p = el('button', 'knopf leise personenAuf', f.personen && f.personen.length ? `Personen: ${f.personen.length}` : 'Personen'); p.onclick = () => oeffnePersonen(f, () => { if (!$('#fund').hidden) zeigFund(); });
+      g.append(a, el('figcaption', '', weg[f.weg]), p, r, x); return g; }));
     $('#fundTon').replaceChildren(...(await S.aufnahmen(fund.id)).map(t => { const a = el('audio'); a.controls = true; a.preload = 'metadata'; a.src = url(t.blob); return a; }));
   }
   FK.zaehle = async () => { $('#zahlFotos').textContent = anz((await S.alle('fotos', 'fund', fund.id)).length, 'Foto', 'Fotos') + ' in diesem Eintrag'; };
@@ -70,15 +107,15 @@ FK.FASSUNG = '0.6';
   const letztesLaden = async () => FK.zeigLetztes((await S.alle('fotos', 'fund', fund.id)).sort(nachZeit).pop());
   async function nimmAuf(kamera, neu, mitTon = true) {
     if (neu) { const nr = Math.max(besuch.letzteNr || 0, 0) + 1; fund = { id: S.id(), besuch: besuch.id, nr, zeit: Date.now(), name: '', klaeren: false }; besuch.letzteNr = nr; await S.put('funde', fund); }
-    await geaendert(); seite('aufnahme'); $('#aufTitel').textContent = 'Nr. ' + fund.nr; $('#zahlFotos').textContent = ''; zeigArt(); if (kamera) { await FK.zaehle(); await letztesLaden(); }
+    await geaendert(); seite('aufnahme'); $('#aufTitel').textContent = 'Nr. ' + fund.nr; $('#zahlFotos').textContent = ''; zeigArt(); zeigMerken(); offenText(); $('#merken').hidden = !mitTon; if (kamera) { await FK.zaehle(); await letztesLaden(); }
     try { await FK.beginne(fund, kamera, mitTon); }
     catch (e) { await raeumLeerenFund(); await zeigBesuch(); FK.melde(e.name === 'NotAllowedError' ? 'Kamera oder Mikrofon ist nicht erlaubt. App schließen, neu öffnen und „Erlauben“ antippen.' : 'Kamera oder Mikrofon startet nicht: ' + (e.message || e.name)); }
   }
   async function raeumLeerenFund() { if (!(await S.alle('fotos', 'fund', fund.id)).length && !(await S.alle('ton', 'fund', fund.id)).length) { if (besuch.letzteNr === fund.nr) { besuch.letzteNr--; await S.put('besuche', besuch); } await S.fundWeg(fund.id); } }
 
-  an('#neuerBesuch', () => { seite('anlegen'); $('#besuchName').value = ''; $('#besuchName').focus(); });
+  an('#neuerBesuch', () => { seite('anlegen'); $('#besuchDabei').value = ''; $('#besuchName').value = ''; $('#besuchName').focus(); });
   an('#anlegenZurueck', zeigStart); an('#besuchZurueck', zeigStart); an('#fundZurueck', async () => { await nameSichern(); await zeigBesuch(); }); an('#sendenZurueck', () => { FK.fertigePakete = null; return zeigBesuch(); });
-  an('#besuchAnlegen', async () => { const zeit = Date.now(); besuch = { id: S.id(), name: $('#besuchName').value.trim().slice(0, 80) || 'Familie', zeit, geaendert: zeit }; await S.put('besuche', besuch); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); await zeigBesuch(); });
+  an('#besuchAnlegen', async () => { const zeit = Date.now(); besuch = { id: S.id(), name: $('#besuchName').value.trim().slice(0, 80) || 'Familie', dabei: $('#besuchDabei').value.trim().slice(0, 200), fragen: [], zeit, geaendert: zeit }; await S.put('besuche', besuch); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); await zeigBesuch(); });
   const waehle = (id, ...art) => an(id, () => { $('#wahl').close(); return nimmAuf(...art); });
   an('#neuerEintrag', () => $('#wahl').showModal()); an('#wahlZu', () => $('#wahl').close());
   waehle('#nurFotos', true, true, false); waehle('#neuerFund', true, true); waehle('#nurErzaehlen', false, true);
@@ -109,8 +146,8 @@ FK.FASSUNG = '0.6';
     return true;
   };
   async function zeigVersand(alles) {
-    seite('versand'); $('#allesNochmal').hidden = true; $('#wege').hidden = true; $('#packStand').textContent = 'Wird gepackt …'; FK.fertigePakete = null; const stand = Date.now();
-    const p = await FK.packe(besuch, FK.GRENZE, (i, n) => { $('#packStand').textContent = n > 1 ? `Paket ${i} von ${n} wird gepackt …` : 'Wird gepackt …'; }, alles ? undefined : f => !daMac(f));
+    seite('versand'); $('#allesNochmal').hidden = true; $('#wege').hidden = true; $('#packStand').textContent = 'Wird gepackt …'; FK.fertigePakete = null; const stand = Date.now(), nurOffen = new Set((await offeneFunde(besuch)).map(f => f.id));
+    const p = await FK.packe(besuch, FK.GRENZE, (i, n) => { $('#packStand').textContent = n > 1 ? `Paket ${i} von ${n} wird gepackt …` : 'Wird gepackt …'; }, alles ? undefined : f => nurOffen.has(f.id));
     /* iCloud braucht keine kleinen Pakete: dort liegt der Besuch als eine Datei. Vorab gepackt, weil das Teilen-Fenster sofort nach dem Antippen aufgehen muss. */
     const nur = new Set(p.flatMap(d => d.funde.map(f => f.id))), ganz = p.length > 1 ? await FK.packe(besuch, FK.GRENZE_ICLOUD, () => {}, f => nur.has(f.id)) : p;
     const mb = d => (d.reduce((s, x) => s + x.size, 0) / 1e6).toFixed(1).replace('.', ',') + ' MB';

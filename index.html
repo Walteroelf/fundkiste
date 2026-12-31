@@ -38,6 +38,8 @@
   <header><button class="knopf leise" id="anlegenZurueck">Zurück</button><h1>Neue Familie</h1></header>
   <label for="besuchName">Wie heißt die Familie?</label>
   <input type="text" id="besuchName" maxlength="80" autocomplete="off" placeholder="Zum Beispiel: Familie Müller">
+  <label for="besuchDabei">Wer ist dabei? (muss nicht sein)</label>
+  <input type="text" id="besuchDabei" maxlength="200" autocomplete="off" placeholder="Zum Beispiel: Anna, Bernd">
   <p class="hinweis">Frag vorher alle am Tisch, ob der Ton mitlaufen darf.</p>
   <button id="besuchAnlegen" class="knopf gross">Los geht’s</button>
 </main>
@@ -46,6 +48,12 @@
   <header><button class="knopf leise" id="besuchZurueck">Zurück</button><h1 id="besuchTitel"></h1></header>
   <button id="neuerEintrag" class="knopf gross">Neuer Eintrag</button>
   <div id="fundListe" class="liste"></div>
+  <label for="dabei">Wer ist dabei?</label>
+  <input type="text" id="dabei" maxlength="200" autocomplete="off">
+  <label for="frageNeu">Fragen an die Familie</label>
+  <div id="fragenListe" class="liste"></div>
+  <input type="text" id="frageNeu" maxlength="160" autocomplete="off" placeholder="Neue Frage">
+  <button id="frageDazu" class="knopf leise">Frage dazuschreiben</button>
   <div id="besuchFuss"><button id="senden" class="knopf gruen">Senden oder in iCloud speichern</button>
   <button id="besuchLoeschen" class="knopf leise">Familie löschen</button></div>
 </main>
@@ -62,6 +70,7 @@
       <button class="knopf leise" id="rueckseite" aria-pressed="false">Vorderseite</button>
     </div>
     <div id="kameraReihe2"><label class="knopf leise" id="besteKnopf" for="besteDatei">Beste Qualität</label><button class="knopf leise" id="objektiv">Objektiv</button></div>
+    <div id="helfer"><button id="merken" class="knopf leise">Merken</button><button id="fragenAuf" class="knopf leise">Fragen</button></div>
     <button id="fertig" class="knopf gruen gross">Fertig</button>
   </div>
   <input type="file" id="besteDatei" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
@@ -90,7 +99,9 @@
 </main>
 
 <dialog id="wahl" aria-label="Neuer Eintrag"><button id="nurFotos" class="knopf gross"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto</button><button id="neuerFund" class="knopf gross"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto mit Tonaufnahme</button><button id="nurErzaehlen" class="knopf gross"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Nur erzählen</button><button id="wahlZu" class="knopf leise">Abbrechen</button></dialog>
-<dialog id="lupe"><img alt="Letztes Foto"><p id="lupeText"></p><button id="lupeZu" class="knopf">Gut so</button><button id="lupeWeg" class="knopf leise">Foto löschen</button></dialog>
+<dialog id="lupe"><img alt="Letztes Foto"><p id="lupeText"></p><button id="lupeZu" class="knopf">Gut so</button><button id="lupePersonen" class="knopf leise">Personen markieren</button><button id="lupeWeg" class="knopf leise">Foto löschen</button></dialog>
+<dialog id="personen"><p>Tippe auf ein Gesicht.</p><div id="personenFlaeche"><img id="personenBild" alt="Foto mit Personen"></div><div id="personenListe"></div><button id="personenZu" class="knopf">Fertig</button></dialog>
+<dialog id="fragen"><p>Fragen: antippen, wenn beantwortet.</p><div id="fragenBlatt" class="liste"></div><button id="fragenZu" class="knopf">Zurück zur Aufnahme</button></dialog>
 <dialog id="frage"><p id="frageText"></p><button id="frageNein" class="knopf">Nein, behalten</button><button id="frageJa" class="knopf orange">Ja, löschen</button></dialog>
 
 <script src="js/speicher.js"></script>

@@ -39,16 +39,17 @@
       let vorn = null;
       fotos.forEach((b, i) => {
         const datei = `foto-${zwei(i + 1)}_${uhr(b.zeit)}${b.rueckseite ? '_Rueckseite' : ''}.${endung(b.blob.type)}`, k = ton.findIndex(t => b.zeit >= t.start && b.zeit <= t.ende + 1000);
-        j.fotos.push({ datei, zeit: new Date(b.zeit).toISOString(), breite: b.breite, hoehe: b.hoehe, kamera: b.weg, rueckseite: !!b.rueckseite, rueckseite_von: b.rueckseite ? vorn : null, waehrend_ton: k < 0 ? null : j.ton[k].datei, sekunde_im_ton: k < 0 ? null : Math.round((b.zeit - ton[k].start) / 100) / 10 });
+        j.fotos.push({ datei, zeit: new Date(b.zeit).toISOString(), breite: b.breite, hoehe: b.hoehe, kamera: b.weg, personen: (b.personen || []).map((q, n) => ({ nummer: n + 1, name: q.name, x: q.x, y: q.y })), rueckseite: !!b.rueckseite, rueckseite_von: b.rueckseite ? vorn : null, waehrend_ton: k < 0 ? null : j.ton[k].datei, sekunde_im_ton: k < 0 ? null : Math.round((b.zeit - ton[k].start) / 100) / 10 });
         if (!b.rueckseite) vorn = datei;
         d.push({ name: ordner + datei, blob: b.blob, zeit: b.zeit });
       });
+      j.merken = (f.marken || []).map(z => { const k = ton.findIndex(t => z >= t.start && z <= t.ende + 2500); return { zeit: new Date(z).toISOString(), ton: k < 0 ? null : j.ton[k].datei, sekunde: k < 0 ? null : Math.round((z - ton[k].start) / 100) / 10 }; });
       d.push(json(ordner + 'fund.json', j)); voll.push({ f, d, g: d.reduce((s, x) => s + x.blob.size, 0) });
     }
     const p = FK.pakete(voll, grenze, x => x.g), r = [];
     for (const [i, x] of p.entries()) {
       stand(i + 1, p.length); const a = x[0].f.nr, e = x[x.length - 1].f.nr, teil = `_Fund-${zwei(a)}${e > a ? '-bis-' + zwei(e) : ''}`;
-      const blob = await FK.zip([json(`${wurzel}/besuch${teil}.json`, { besuch: besuch.name, begonnen: new Date(besuch.zeit).toISOString(), paket: i + 1, von: p.length, funde_gesamt: alle.length, fund_nummern: alle.map(f => f.nr) }), ...x.flatMap(y => y.d)]);
+      const blob = await FK.zip([json(`${wurzel}/besuch${teil}.json`, { besuch: besuch.name, stand: new Date().toISOString(), dabei: besuch.dabei || '', fragen: (besuch.fragen || []).map(x => ({ text: x.text, erledigt: !!x.erledigt })), begonnen: new Date(besuch.zeit).toISOString(), paket: i + 1, von: p.length, funde_gesamt: alle.length, fund_nummern: alle.map(f => f.nr) }), ...x.flatMap(y => y.d)]);
       const datei = new File([blob], `Fundkiste_${wurzel}${teil}.zip`, { type: 'application/zip' }); datei.funde = x.map(y => y.f); r.push(datei);
     }
     return r;
