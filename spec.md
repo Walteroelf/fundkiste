@@ -1,4 +1,13 @@
-# Fundkiste – Spec (Fassung 0.9, 31.12.2026)
+# Fundkiste – Spec (Fassung 1.0, 31.12.2026)
+
+**Neu in 1.0 (Wunsch vom 31.12.2026)** – geht allem Älteren unten vor.
+- **Stammbaum einlesen:** Knopf auf der Familienseite. Die Datei (JSON, am Mac erzeugt) enthält nur diese Familie: Personen mit Nummer, Name, Geburtsjahr, Zusatz („Vater von …“), anderen Namen (Ehename, Rufname) und dazu Fragen. Danach steht dort nur noch „Stammbaum: …“, Antippen entfernt ihn nach Nachfrage. Markierungen und Fragen bleiben.
+- Falsche oder kaputte Dateien ändern nichts und ergeben eine klare Meldung. Inhalte werden nie als HTML ausgeführt. Fragen, die es schon gibt, kommen nicht doppelt.
+- **Vorschläge** auf der Personenkarte kommen auch aus dem Stammbaum, mit Zusatz. Gesucht wird in allen Namensteilen, auch Ehe- und Rufname, ä/ö/ü auch ohne Punkte. Gewählte Personen behalten ihre Stammbaum-Nummer (im Paket: „stamm“). Wird der Name von Hand geändert, entfällt sie. Vater und Sohn gleichen Namens dürfen auf demselben Foto stehen.
+- **„Gehört zu“** beim Eintrag: eine oder mehrere Personen, aus den Vorschlägen oder frei geschrieben. Antippen entfernt sie wieder.
+- Der Stammbaum wird in der App nie geändert. Er geht nicht ins Paket, nur sein Name und die Nummern der gewählten Personen.
+- Ab vier Fragen zeigt die Familienseite nur die ersten drei offenen und „Alle Fragen zeigen“.
+- Von Lebenden steht höchstens der Name in der Datei. Die Dateien liegen nie im Repo.
 
 **Neu in 0.9 (Wunsch vom 31.12.2026)** – geht allem Älteren unten vor.
 - **Schneller nach dem Foto:** Das kleine Bild erscheint sofort (aus dem Kamerabild). Wer es zu früh antippt, kommt von selbst in die große Ansicht, sobald das Foto gespeichert ist. Die Bildgröße wird aus dem Dateikopf gelesen, nicht durch Öffnen des ganzen Bildes. Das gespeicherte Foto bleibt in voller Größe und unverändert.

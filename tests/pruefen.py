@@ -5,7 +5,7 @@ import concurrent.futures, functools, http.server, io, json, os, queue, shutil, 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 GROESSEN = [('iPhone klein', 375, 667), ('iPhone', 393, 852), ('iPhone groß', 430, 932)]
-post = [queue.Queue() for _ in range(2 * len(GROESSEN))]; zips = {}
+post = [queue.Queue() for _ in range(3 * len(GROESSEN))]; zips = {}
 
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -70,10 +70,10 @@ def offline():
 if __name__ == '__main__':
     rot = anzahl = 0
     # Alle Läufe gleichzeitig, jeder mit eigenem Chrome-Profil
-    with concurrent.futures.ThreadPoolExecutor(8) as pool: off = pool.submit(offline); laeufe = list(pool.map(lauf, range(2 * len(GROESSEN)))); f = off.result()
+    with concurrent.futures.ThreadPoolExecutor(8) as pool: off = pool.submit(offline); laeufe = list(pool.map(lauf, range(3 * len(GROESSEN)))); f = off.result()
     anzahl += 1; rot += bool(f); print(('  ROT   ' if f else '  grün  ') + 'Startet ohne Internet' + (f'\n          {f}' if f else ''))
     for i, (name, b, h) in enumerate(GROESSEN):
         print(f'\n{name} ({b} x {h})')
-        for t, f in laeufe[i] + laeufe[i + len(GROESSEN)]:
+        for t, f in laeufe[i] + laeufe[i + len(GROESSEN)] + laeufe[i + 2 * len(GROESSEN)]:
             anzahl += 1; rot += bool(f); print(('  ROT   ' if f else '  grün  ') + t + (f'\n          {f}' if f else ''))
     print(f'\n{anzahl} Tests, {rot} rot'); sys.exit(1 if rot else 0)

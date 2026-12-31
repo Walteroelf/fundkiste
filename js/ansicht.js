@@ -62,18 +62,17 @@
   function feld(titel, id, wert, max, hinweis, f) { const l = el('label', 'kfeld'), i = el('input'); i.type = 'text'; i.id = id; i.value = wert || ''; i.maxLength = max; i.placeholder = hinweis || ''; i.autocomplete = 'off'; i.oninput = () => f(i.value.trim()); l.append(el('span', '', titel), i); return l; }
   function knopf(text, an, f, id) { const k = el('button', 'knopf leise', text); if (id) k.id = id; if (an !== null) k.setAttribute('aria-pressed', an); k.onclick = f; return k; }
   /* Vorschläge: wer in dieser Familie schon markiert ist, aber noch nicht auf diesem Foto. Quelle ist allein wahl.namen(). */
-  const gleich = s => s.trim().toLowerCase();
   function vorschlaege(m, x, nimm) {
-    const hier = new Set(liste().flatMap(p => meinungen(p).map(y => gleich(y.name))).filter(Boolean)), t = gleich(m.name);
-    const passend = bekannt.filter(b => !hier.has(gleich(b.name)) && (!t || gleich(b.name).split(/\s+/).some(w => w.startsWith(t)) || gleich(b.name).startsWith(t))).slice(0, 6), r = el('div', 'reihe vorschlag'); r.id = 'kVorschlag' + x; r.hidden = !passend.length;
-    r.append(...passend.map(b => knopf(b.name + (b.geboren ? ', ' + b.geboren : ''), null, () => nimm(b)))); return r;
+    const hier = new Set(liste().flatMap(p => meinungen(p).flatMap(FK.schluessel))), passend = FK.sucheNamen(bekannt, m.name).filter(b => !FK.schluessel(b).some(s => hier.has(s))).slice(0, 6), r = el('div', 'reihe vorschlag');
+    r.id = 'kVorschlag' + x; r.hidden = !passend.length; r.append(...passend.map(b => FK.namensKnopf(b, () => nimm(b)))); return r;
   }
   function meinungBlock(p, m, n) {
-    const x = n ? String(n + 1) : '', b = el('div', 'meinung'), neu = () => { sichern(); marken(); }, tipps = () => vorschlaege(m, x, v => { m.name = v.name; if (!m.geboren) m.geboren = v.geboren; neu(); karte(); passe(); }), tippsNeu = () => b.querySelector('.vorschlag').replaceWith(tipps()), stand = el('div', 'reihe');
+    const x = n ? String(n + 1) : '', b = el('div', 'meinung'), neu = () => { sichern(); marken(); }, tipps = () => vorschlaege(m, x, v => { m.name = v.name; if (v.stamm) m.stamm = v.stamm; else delete m.stamm; /* ein selbst geschriebenes Jahr bleibt */ if (!m.geboren || m.geboren === m.vorgabe) m.geboren = m.vorgabe = v.geboren || ''; neu(); karte(); passe(); }), tippsNeu = () => b.querySelector('.vorschlag').replaceWith(tipps()), stand = el('div', 'reihe');
     if (n) b.append(el('p', 'andere', 'Andere Meinung'));
     const setze = v => { m.sicher = v; s.setAttribute('aria-pressed', v); v2.setAttribute('aria-pressed', !v); neu(); };
     const s = knopf('Sicher', !!m.sicher, () => setze(true), 'kSicher' + x), v2 = knopf('Vermutet', !m.sicher && !!m.name, () => setze(false), 'kVermutet' + x); stand.append(s, v2);
-    b.append(feld('Name', 'kName' + x, m.name, 80, '', v => { m.name = v; v2.setAttribute('aria-pressed', !m.sicher && !!v); neu(); tippsNeu(); }), tipps(), stand, feld('Geboren', 'kGeboren' + x, m.geboren, 20, 'um 1920', v => { m.geboren = v; sichern(); }));
+    const imBaum = m.stamm && bekannt.find(y => y.stamm === m.stamm);
+    b.append(feld('Name', 'kName' + x, m.name, 80, '', v => { m.name = v; if (m.stamm) { delete m.stamm; const k = b.querySelector('.stamm'); if (k) k.remove(); } v2.setAttribute('aria-pressed', !m.sicher && !!v); neu(); tippsNeu(); }), tipps(), ...(imBaum && imBaum.zusatz ? [el('p', 'klein stamm', imBaum.zusatz)] : []), stand, feld('Geboren', 'kGeboren' + x, m.geboren, 20, 'um 1920', v => { m.geboren = v; sichern(); }));
     const leute = String(wahl.dabei || '').split(/\s*(?:[,;\/&]|\bund\b)\s*/).filter(Boolean);
     if (leute.length) { const r = el('div', 'reihe wer'); r.id = 'kWer' + x; r.append(el('span', '', 'Sagt wer:'), ...leute.map(name => knopf(name, m.wer === name, e => { m.wer = m.wer === name ? '' : name; for (const k of r.querySelectorAll('button')) k.setAttribute('aria-pressed', k.textContent === m.wer); sichern(); }))); b.append(r); }
     b.append(feld('Notiz', 'kNotiz' + x, m.notiz, 200, '', v => { m.notiz = v; sichern(); }));

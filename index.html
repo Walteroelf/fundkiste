@@ -53,8 +53,12 @@
   <header><button class="knopf leise" id="besuchZurueck">Zurück</button><h1 id="besuchTitel"></h1></header>
   <label for="dabei">Wer ist dabei?</label>
   <input type="text" id="dabei" maxlength="200" autocomplete="off">
+  <label class="knopf leise" id="baumLaden" for="baumDatei">Stammbaum einlesen</label>
+  <input type="file" id="baumDatei" class="versteckt" accept=".json,application/json" tabindex="-1" aria-hidden="true">
+  <button id="baumDa" class="knopf leise" hidden></button>
   <label for="frageNeu">Fragen an die Familie</label>
   <div id="fragenListe" class="liste"></div>
+  <button id="alleFragen" class="knopf leise" hidden></button>
   <input type="text" id="frageNeu" maxlength="160" autocomplete="off" placeholder="Neue Frage">
   <button id="frageDazu" class="knopf leise">Frage dazuschreiben</button>
   <button id="neuerEintrag" class="knopf gross">Neuer Eintrag</button>
@@ -81,6 +85,10 @@
   <header><button class="knopf leise" id="fundZurueck">Zurück</button><h1 id="fundTitel"></h1></header>
   <label for="fundName">Name (muss nicht sein)</label>
   <input type="text" id="fundName" maxlength="80" autocomplete="off" placeholder="Zum Beispiel: Brief von Onkel Otto">
+  <label for="gehoert">Gehört zu (muss nicht sein)</label>
+  <div id="gehoertListe" class="reihe"></div>
+  <input type="text" id="gehoert" maxlength="80" autocomplete="off" placeholder="Name der Person">
+  <div id="gehoertTipps" class="reihe"></div>
   <button id="klaeren" class="knopf leise" aria-pressed="false">Noch klären</button>
   <button id="ergaenzen" class="knopf">Ergänzen</button>
   <div id="fundFotos"></div>
@@ -115,6 +123,7 @@
 <script src="js/speicher.js"></script>
 <script src="js/paket.js"></script>
 <script src="js/aufnahme.js"></script>
+<script src="js/stammbaum.js"></script>
 <script src="js/ansicht.js"></script>
 <script src="js/probe.js"></script>
 <script src="js/app.js"></script>

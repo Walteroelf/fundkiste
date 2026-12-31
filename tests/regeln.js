@@ -4,7 +4,7 @@
   const erg = [], $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const warte = ms => new Promise(r => setTimeout(r, ms));
   const bis = async (f, was, ms = 9000) => { const t = Date.now(); for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('wartet vergeblich: ' + was + (sicht('#meldung') ? ' [' + $('#meldung').textContent + ']' : '')); await warte(60); } };
-  const [n, teil] = location.search.slice(1).split(',').map(Number); let dran = teil !== 1;
+  const [n, teil] = location.search.slice(1).split(',').map(Number); let dran = !teil;
   const test = async (n, f) => { if (!dran) return; try { await f(); erg.push([n, '']); } catch (e) { erg.push([n, String(e.message || e)]); } };
   const ok = (b, m) => { if (!b) throw Error(m); };
   const sicht = s => { const e = $(s); return !!e && e.getClientRects().length > 0; };
@@ -18,6 +18,8 @@
       ok(r.left >= 0 && r.right <= innerWidth + .5, `${wo}: „${e.textContent.trim() || e.id}“ abgeschnitten`); } };
   const eintrag = async s => { await tippe('#neuerEintrag'); await tippe(s); };
 
+  /* Viele Chrome-Fenster zugleich: Die Kamera-Attrappe erst wach werden lassen, sonst misst man nur den Start von Chrome. */
+  try { const w = await navigator.mediaDevices.getUserMedia({ audio: true, video: true }); w.getTracks().forEach(t => t.stop()); } catch { /* zeigt sich in den Tests */ }
   await test('Verbindung nach außen ist verboten', async () => {
     const c = $('meta[http-equiv="Content-Security-Policy"]').content;
     ok(/default-src 'self'/.test(c) && /connect-src 'self'/.test(c) && !/https?:|\*/.test(c), c);
@@ -303,6 +305,34 @@
       const put = FK.S.put; FK.S.put = async () => { throw new DOMException('voll', 'QuotaExceededError'); }; try { t = await lauf(); } finally { FK.S.put = put; } ok(/Platz: zu wenig/.test(t) && !/Alles bereit/.test(t), t); ok(await stand() === v, 'Rest nach vollem Speicher');
       const g = navigator.mediaDevices.getUserMedia; navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('nein', 'NotAllowedError'); }; try { t = await lauf(); } finally { navigator.mediaDevices.getUserMedia = g; } ok(/nicht erlaubt/.test(t) && !/Alles bereit/.test(t), t);
     } finally { FK.PROBE_MB = mb; delete navigator.serviceWorker.controller; } await tippe('#einstellungenZu');
+  });
+  /* ---- Fassung 1.0: Stammbaum, alles erfunden, wieder ein eigener Teil ---- */
+  dran = teil === 2;
+  const gibDatei = (inhalt, name = 'Stammbaum-Test.json') => { const dt = new DataTransfer(); dt.items.add(new File([inhalt], name, { type: 'application/json' })); $('#baumDatei').files = dt.files; $('#baumDatei').dispatchEvent(new Event('change')); };
+  const BAUM = { fundkiste_stammbaum: 1, name: 'Test und Probe', personen: [{ id: '14', name: 'Georg Täster', geboren: '1897', zusatz: 'Vater von Frida Täster', auch: '' }, { id: '28', name: 'Georg Täster', geboren: '1859', zusatz: 'Vater von Georg Täster', auch: '' }, { id: '15', name: 'Anna Probst', geboren: '1898', zusatz: 'Mutter von Frida Täster', auch: 'Anna Täster; Annele' }, { id: 'x', name: '<img src=x onerror=window.BOESE3=1>', geboren: '', zusatz: '', auch: '' }], fragen: ['Wer war der Müller?', 'Wo stand das Haus?', 'Wer hat Bilder?', 'Gibt es Briefe?', 'Wer war der Müller?'] };
+  await test('Stammbaum einlesen: falsche Datei ändert nichts, richtige bringt Personen und Fragen', async () => {
+    await FK.S.put('besuche', { id: 'zehn', name: 'Baumfamilie', dabei: '', zeit: 5, fragen: [{ id: 'q', text: 'Wo stand das Haus?', erledigt: true }] }); await tippe('#einstellungenAuf'); await warte(300); await tippe('#einstellungenZu'); await bis(() => $$('.besuchKarte').some(k => /Baumfamilie/.test(k.textContent)), 'Karte'); $$('.besuchKarte').find(k => /Baumfamilie/.test(k.textContent)).click(); await bis(() => sicht('#baumLaden') && $('#besuchTitel').textContent === 'Baumfamilie', 'Knopf'); passt('ohne Stammbaum');
+    const b = async () => (await alle('besuche')).find(x => x.id === 'zehn');
+    for (const x of ['kein json', '{}', '[]', 'null', '{"fundkiste_stammbaum":1,"personen":[]}', '{"fundkiste_stammbaum":1,"personen":[{"id":"1"}]}', '{"fundkiste_stammbaum":99,"personen":[{"id":"1","name":"A"}]}']) { $('#meldung').hidden = true; gibDatei(x); await bis(() => sicht('#meldung') && /Stammbaum/.test($('#meldung').textContent), 'Meldung zu ' + x); ok(!(await b()).baum && (await b()).fragen.length === 1, 'geändert durch ' + x); }
+    $('#meldung').hidden = true; gibDatei(JSON.stringify(BAUM)); await bis(() => sicht('#baumDa'), 'eingelesen'); ok(!sicht('#baumLaden') && /Test und Probe/.test($('#baumDa').textContent) && /4 Personen/.test($('#baumDa').textContent), $('#baumDa').textContent);
+    const n = await b(); ok(n.baum.personen.length === 4 && n.fragen.length === 4 && n.fragen[0].erledigt, 'Fragen: ' + n.fragen.map(f => f.text)); passt('mit Stammbaum');
+    ok($$('#fragenListe .haken').length === 3 && !$$('#fragenListe .haken').some(k => /Haus/.test(k.textContent)), 'nicht nur drei offene'); await tippe('#alleFragen'); ok($$('#fragenListe .haken').length === 4 && !sicht('#alleFragen'), 'nicht alle'); passt('alle Fragen');
+  });
+  await test('Stammbaum auf dem Foto: Suche, Zusatz, Nummer, gleiche Namen', async () => {
+    await eintrag('#nurFotos'); await bis(() => $('#lage').dataset.lage === 'ohne' && $('#bild').videoWidth > 0, 'Kamera'); await warte(300); await tippe('#ausloeser'); await bis(() => sicht('#letztes') && !$('#ausloeser').disabled, 'Foto'); await tippe('#letztes'); await bis(() => $('#ansicht').open, 'Ansicht'); await warte(200);
+    const v = () => $$('#kVorschlag button').map(k => k.textContent), nimm = t => $$('#kVorschlag button').find(k => k.textContent.includes(t)).click(), pers = async () => (await alle('fotos')).filter(f => f.personen).sort((a, b) => a.zeit - b.zeit).pop().personen;
+    aufBild(.2, .3); await bis(() => v().length === 4, 'Vorschläge: ' + v().join(' | ')); passt('Karte mit Stammbaum'); ok(!window.BOESE3 && !$('#karte img'), 'ausgeführt'); ok(v().some(x => /1897/.test(x) && /Vater von Frida Täster/.test(x)), v().join(' | '));
+    schreibe('#kName', 'taster ge'); ok(v().length === 2, 'ohne Punkte, Reihenfolge egal: ' + v().join(' | ')); schreibe('#kName', 'annele'); ok(v().length === 1 && /Anna Probst/.test(v()[0]), 'Rufname'); schreibe('#kName', 'Anna T'); ok(v().length === 1, 'Ehename'); schreibe('#kName', 'Georg');
+    nimm('1897'); await bis(() => $('#kGeboren').value === '1897' && $('#kName').value === 'Georg Täster', 'übernommen'); ok(/Vater von Frida/.test($('#karte .stamm').textContent), 'Zusatz fehlt'); await bis(async () => (await pers())[0]?.meinungen[0].stamm === '14', 'Nummer'); await tippe('#kZu');
+    aufBild(.7, .3); await bis(() => sicht('#karte'), 'zweite'); ok(v().some(x => /1859/.test(x)) && !v().some(x => /1897/.test(x)), 'Vater und Sohn: ' + v().join(' | ')); nimm('1859'); await bis(() => $('#kGeboren').value === '1859', 'Vater'); schreibe('#kName', 'Anna'); nimm('Anna Probst'); await bis(() => $('#kGeboren').value === '1898', 'altes Geburtsjahr blieb: ' + $('#kGeboren').value); schreibe('#kGeboren', 'um 1900');
+    await bis(async () => { const m = (await pers())[1]?.meinungen[0]; return m && m.stamm === '15' && m.geboren === 'um 1900'; }, 'eigenes Jahr'); schreibe('#kName', 'Anna Probst jun.'); await bis(async () => !(await pers())[1].meinungen[0].stamm, 'Nummer blieb trotz anderem Namen'); schreibe('#kName', ''); schreibe('#kName', 'annele'); nimm('Anna Probst'); await bis(async () => (await pers())[1].meinungen[0].geboren === 'um 1900', 'eigenes Jahr überschrieben'); await tippe('#kZu'); await tippe('#ansichtZu'); await tippe('#fertig');
+  });
+  await test('Gehört zu: wählen, frei schreiben, entfernen, im Paket', async () => {
+    await tippe('#fundListe .fund'); await bis(() => sicht('#gehoert'), 'Feld'); const da = () => $$('#gehoertListe button').map(k => k.textContent), v = () => $$('#gehoertTipps button'), f = async () => (await alle('funde')).find(x => x.besuch === 'zehn'); ok(!v().length && !da().length, 'Vorschläge ohne Eingabe');
+    schreibe('#gehoert', 'geor'); await bis(() => v().length === 3, 'zwei und frei: ' + v().map(k => k.textContent)); passt('Gehört zu'); v()[0].click(); await bis(() => da().length === 1 && $('#gehoert').value === '', 'gewählt'); ok(!v().length, 'Vorschläge bleiben stehen');
+    schreibe('#gehoert', '<b>Nachbar'); await bis(() => v().length === 1, 'frei'); v()[0].click(); await bis(() => da().length === 2, 'frei gewählt'); ok(!$('#gehoertListe b'), 'ausgeführt'); schreibe('#gehoert', 'Rest'); await tippe('#fundZurueck'); await bis(async () => ((await f()).gehoert || []).length === 3, 'Angefangenes verloren'); await tippe('#fundListe .fund'); await bis(() => da().length === 3, 'wieder da'); $$('#gehoertListe button')[1].click(); await bis(async () => (await f()).gehoert.length === 2, 'entfernt'); passt('Gehört zu gewählt'); await tippe('#fundZurueck');
+    const t = await (await FK.packe((await alle('besuche')).find(x => x.id === 'zehn')))[0].text(); ok(/"gehoert": \[\s*\{\s*"name": "Georg Täster",\s*"geboren": "1897",\s*"stamm": "14"/.test(t), 'gehoert'); ok(/"stamm": "15"/.test(t) && t.includes('"stammbaum": "Test und Probe"') && !t.includes('Annele'), 'Paket');
+    await tippe('#baumDa'); await bis(() => $('#frage').open, 'Nachfrage'); $('#frageNein').click(); await warte(150); ok(sicht('#baumDa'), 'trotz Nein weg'); await tippe('#baumDa'); await bis(() => $('#frage').open, 'Nachfrage'); $('#frageJa').click(); await bis(() => sicht('#baumLaden') && !sicht('#baumDa'), 'entfernt'); const x = (await alle('besuche')).find(y => y.id === 'zehn'); ok(!x.baum && x.fragen.length === 4 && (await f()).gehoert.length === 2, 'zu viel entfernt');
   });
   await fetch('/ergebnis?' + (n + 3 * teil), { method: 'POST', body: JSON.stringify(erg) });
 })();

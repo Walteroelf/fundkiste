@@ -92,10 +92,13 @@ label { margin-bottom: -8px; }
 .haken { justify-content: flex-start; text-align: left; }
 #fragenBlatt .knopf { margin-top: 0; }
 dialog .zeile .knopf { width: auto; margin-top: 0; }
-#besteDatei { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+#besteDatei, .versteckt { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 dialog { width: min(420px, calc(100vw - 24px)); max-width: none; padding: 18px; border: 1px solid var(--rand); border-top: 5px solid var(--ziegel); border-radius: 0; background: var(--karte); color: var(--tinte); }
 dialog::backdrop { background: rgb(43 38 32 / .7); }
 #wahl .knopf:first-child { margin-top: 0; }
+.knopf.name { flex-direction: column; gap: 0; } .name small { font-size: 13px; color: var(--leise); }
+.gewaehlt.name { position: relative; padding-right: 40px; background: var(--gold); } .gewaehlt .x { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 22px; } .gewaehlt.name small { color: var(--tinte); }
+#gehoertListe:empty, #gehoertTipps:empty { display: none; } #baumLaden { margin: 0; }
 #probeListe p { margin: 0 0 8px; padding: 8px 12px; background: var(--karte); border-left: 6px solid var(--gruen); } #probeListe p[data-gut=false] { border-left-color: var(--ziegel); } #probeListe #probeStand { background: var(--gold); border-left-color: var(--rand); }
 #fundTon .hoeren { flex: none; min-height: 48px; padding: 0 14px; font-size: 15px; } .vorschlag .knopf { flex: none; max-width: 100%; }
 dialog p { margin: 0 0 14px; white-space: pre-line; } dialog .knopf { width: 100%; margin-top: 10px; }

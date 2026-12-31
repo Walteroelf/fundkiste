@@ -1,10 +1,10 @@
 'use strict';
-FK.FASSUNG = '0.9';
+FK.FASSUNG = '1.0';
 (() => {
   const $ = s => document.querySelector(s), S = FK.S; let besuch, fund, meldeUhr, adressen = [];
   const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
   const url = b => { const u = URL.createObjectURL(b); adressen.push(u); return u; };
-  const seite = id => { for (const m of document.querySelectorAll('main')) m.hidden = m.id !== id; adressen.forEach(u => URL.revokeObjectURL(u)); adressen = []; for (const l of ['#fundListe', '#fundFotos', '#fundTon', '#paketListe', '#fragenListe', '#fragenBlatt', '#karte']) $(l).replaceChildren(); scrollTo(0, 0); };
+  const seite = id => { for (const m of document.querySelectorAll('main')) m.hidden = m.id !== id; adressen.forEach(u => URL.revokeObjectURL(u)); adressen = []; for (const l of ['#fundListe', '#fundFotos', '#fundTon', '#paketListe', '#fragenListe', '#fragenBlatt', '#gehoertListe', '#gehoertTipps', '#karte']) $(l).replaceChildren(); scrollTo(0, 0); };
   const tag = t => new Date(t).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
   const anz = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
   const nachZeit = (a, b) => a.zeit - b.zeit;
@@ -54,17 +54,31 @@ FK.FASSUNG = '0.9';
       d.append(el('span', 'nr', `Nr. ${f.nr}${f.art ? ', ' + f.art : ''}`)); if (f.name) d.append(el('span', 'hand', f.name)); d.append(el('small', '', `${anz(fotos.length, 'Foto', 'Fotos')}, ${toene.length ? `Ton ${Math.floor(sek / 60)}:${String(Math.round(sek % 60)).padStart(2, '0')}` : 'ohne Ton'}${daMac(f) ? ', auf dem Mac' : ''}`)); if (f.klaeren) d.append(el('span', 'marke', 'Noch klären'));
       k.append(i, d); k.onclick = () => { fund = f; zeigFund(); }; karten.push(wischbar(k, async () => { await S.fundWeg(f.id); await geaendert(false); $('#senden').disabled = !(await S.alle('funde', 'besuch', besuch.id)).length; return true; }));
     }
-    $('#fundListe').replaceChildren(...karten); $('#senden').disabled = !funde.length; $('#dabei').value = besuch.dabei || ''; $('#frageNeu').value = ''; zeigFragen();
+    $('#fundListe').replaceChildren(...karten); $('#senden').disabled = !funde.length; $('#dabei').value = besuch.dabei || ''; $('#frageNeu').value = ''; alleFragen = false; zeigFragen(); zeigBaum();
   }
+  let alleFragen = false;
   /* Fragen je Familie: auf der Familienseite und während der Aufnahme */
   const fragen = () => besuch.fragen || (besuch.fragen = []);
   const infoNeu = async () => { besuch.infoZeit = besuch.geaendert = Date.now(); await S.put('besuche', besuch); };
   const offenText = () => { const n = fragen().filter(x => !x.erledigt).length; $('#fragenAuf').textContent = `Fragen: ${n} offen`; $('#fragenAuf').hidden = !n; };
   const haken = x => { const k = el('button', 'knopf leise haken', (x.erledigt ? '☑ ' : '☐ ') + x.text); k.setAttribute('aria-pressed', !!x.erledigt); k.onclick = async () => { x.erledigt = !x.erledigt; k.setAttribute('aria-pressed', x.erledigt); k.textContent = (x.erledigt ? '☑ ' : '☐ ') + x.text; offenText(); await infoNeu(); }; return k; };
   function zeigFragen() {
-    $('#fragenListe').replaceChildren(...fragen().map(x => { const z = el('div', 'zeile'), w = el('button', 'knopf leise weg', 'Löschen'); w.onclick = async () => { if (!await frage('Diese Frage löschen?')) return; besuch.fragen = fragen().filter(y => y !== x); await infoNeu(); zeigFragen(); }; z.append(haken(x), w); return z; }));
+    /* Viele Fragen schöben „Neuer Eintrag“ weit nach unten. */
+    const kurz = !alleFragen && fragen().length > 3; $('#alleFragen').hidden = !kurz; $('#alleFragen').textContent = `Alle ${fragen().length} Fragen zeigen`;
+    $('#fragenListe').replaceChildren(...(kurz ? fragen().filter(x => !x.erledigt).slice(0, 3) : fragen()).map(x => { const z = el('div', 'zeile'), w = el('button', 'knopf leise weg', 'Löschen'); w.onclick = async () => { if (!await frage('Diese Frage löschen?')) return; besuch.fragen = fragen().filter(y => y !== x); await infoNeu(); zeigFragen(); }; z.append(haken(x), w); return z; }));
   }
-  const frageDazu = async () => { const t = $('#frageNeu').value.trim().slice(0, 160); if (!t) return; $('#frageNeu').value = ''; fragen().push({ id: S.id(), text: t, erledigt: false }); await infoNeu(); zeigFragen(); };
+  /* Stammbaum: einlesen oder nach Nachfrage entfernen, sonst nichts */
+  const zeigBaum = () => { const b = besuch.baum; $('#baumLaden').hidden = !!b; $('#baumDa').hidden = !b; if (b) $('#baumDa').textContent = `Stammbaum: ${b.name}, ${anz(b.personen.length, 'Person', 'Personen')}`; };
+  $('#baumDatei').onchange = async e => {
+    const d = e.target.files[0], b = besuch; if (!d) return;
+    try { const n = await FK.liesBaum(d), da = new Set((b.fragen || []).map(x => x.text)), neu = []; for (const t of n.fragen) if (!da.has(t)) { da.add(t); neu.push({ id: S.id(), text: t, erledigt: false }); }
+      const vorher = b.fragen; b.baum = n.baum; b.fragen = [...(vorher || []), ...neu]; try { await infoNeu(); } catch { delete b.baum; b.fragen = vorher; throw Error('Stammbaum nicht gespeichert. Ist der Speicher voll?'); }
+      alleFragen = false; zeigFragen(); zeigBaum();
+    } catch (x) { FK.melde(x.message); } finally { e.target.value = ''; }
+  };
+  an('#baumDa', async () => { if (!await frage('Den Stammbaum aus dieser Familie entfernen?\nEinträge, Markierungen und Fragen bleiben.')) return; delete besuch.baum; await infoNeu(); zeigBaum(); });
+  const frageDazu = async () => { const t = $('#frageNeu').value.trim().slice(0, 160); if (!t) return; $('#frageNeu').value = ''; fragen().push({ id: S.id(), text: t, erledigt: false }); alleFragen = true; await infoNeu(); zeigFragen(); };
+  an('#alleFragen', () => { alleFragen = true; zeigFragen(); });
   an('#frageDazu', frageDazu); $('#frageNeu').onkeydown = e => { if (e.key === 'Enter') frageDazu(); };
   $('#dabei').onchange = async () => { besuch.dabei = $('#dabei').value.trim().slice(0, 200); await infoNeu(); };
   an('#fragenAuf', () => { $('#fragenBlatt').replaceChildren(...(fragen().length ? fragen().map(haken) : [el('p', '', 'Noch keine Fragen. Du schreibst sie auf der Seite der Familie dazu.')])); $('#fragen').showModal(); });
@@ -82,14 +96,26 @@ FK.FASSUNG = '0.9';
     b.onclick = () => { const a = spieler[k], war = anKnopf === b; if (!a) return; if (war) { a.pause(); return; } spieler.forEach(x => { if (x !== a) x.pause(); }); knopfAus(); anKnopf = b; b.setAttribute('aria-pressed', true);
       const hin = () => { a.currentTime = Math.max(0, sekunde - vor); }; if (a.readyState) hin(); else a.addEventListener('loadedmetadata', hin, { once: true }); a.play().catch(() => { knopfAus(); FK.melde('Der Ton lässt sich nicht abspielen.'); }); }; return b;
   };
-  /* Namen für die Vorschläge, die neuesten zuerst. Ein späterer Stammbaum käme hier dazu. */
+  /* Namen für die Vorschläge, die neuesten zuerst. Danach kommt der Stammbaum. */
   const bekannteNamen = async () => {
-    const m = new Map(), alle = []; for (const f of await S.alle('funde', 'besuch', besuch.id)) alle.push(...await S.alle('fotos', 'fund', f.id));
-    for (const f of alle.sort((a, b) => b.zeit - a.zeit)) for (const p of f.personen || []) for (const x of p.meinungen || [{ name: p.name }]) { const name = (x.name || '').trim(), geboren = (x.geboren || '').trim(), s = name.toLowerCase(); if (name && !m.has(s + '|' + geboren)) m.set(s + '|' + geboren, { name, geboren }); }
-    const l = [...m.values()]; return l.filter(x => x.geboren || !l.some(y => y.geboren && y.name.toLowerCase() === x.name.toLowerCase()));
+    const alle = [], bekannte = []; for (const f of await S.alle('funde', 'besuch', besuch.id)) { alle.push(...await S.alle('fotos', 'fund', f.id)); if (f.gehoert) alle.push({ zeit: f.zeit, personen: f.gehoert }); }
+    for (const f of alle.sort((a, b) => b.zeit - a.zeit)) for (const p of f.personen || []) bekannte.push(...p.meinungen || [p]);
+    return FK.namensListe(bekannte, besuch.baum);
   };
+  /* „Gehört zu“: Personen zum ganzen Eintrag, etwa bei Briefen und Gegenständen */
+  let namensliste = [];
+  const zuPerson = async p => { const s = FK.schluessel(p); fund.gehoert = fund.gehoert || []; if (!fund.gehoert.some(x => FK.schluessel(x).some(y => s.includes(y)))) fund.gehoert.push({ name: p.name, geboren: p.geboren || '', ...(p.stamm ? { stamm: p.stamm } : {}) }); $('#gehoert').value = ''; zeigGehoert(); await geaendert(); };
+  const freiText = () => $('#gehoert').value.trim().slice(0, 80);
+  function zeigTipps() {
+    const t = freiText(), da = new Set((fund.gehoert || []).flatMap(FK.schluessel)), frei = el('button', 'knopf leise name', `„${t}“ übernehmen`); frei.onclick = () => zuPerson({ name: t });
+    $('#gehoertTipps').replaceChildren(...(t ? [...FK.sucheNamen(namensliste, t).filter(p => !FK.schluessel(p).some(s => da.has(s))).slice(0, 5).map(p => FK.namensKnopf(p, () => zuPerson(p))), frei] : []));
+  }
+  function zeigGehoert() {
+    $('#gehoertListe').replaceChildren(...(fund.gehoert || []).map(p => { const k = FK.namensKnopf(p, async () => { fund.gehoert = fund.gehoert.filter(x => x !== p); zeigGehoert(); await geaendert(); }); k.classList.add('gewaehlt'); k.append(el('span', 'x', '×')); k.setAttribute('aria-label', `${p.name} entfernen`); return k; })); zeigTipps();
+  }
+  $('#gehoert').oninput = zeigTipps;
   async function zeigFund() {
-    seite('fund'); $('#fundTitel').textContent = 'Nr. ' + fund.nr; $('#fundName').value = fund.name || ''; $('#klaeren').setAttribute('aria-pressed', !!fund.klaeren);
+    seite('fund'); $('#fundTitel').textContent = 'Nr. ' + fund.nr; $('#fundName').value = fund.name || ''; $('#klaeren').setAttribute('aria-pressed', !!fund.klaeren); $('#gehoert').value = ''; zeigGehoert(); bekannteNamen().then(l => { namensliste = l; zeigTipps(); }).catch(() => {});
     const fotos = (await S.alle('fotos', 'fund', fund.id)).sort(nachZeit), weg = { foto: 'in der App', iphone: 'iPhone-Kamera', videobild: 'nur Videobild' };
     $('#fundFotos').replaceChildren(...fotos.map((f, i) => { const g = el('figure'), k = el('button', 'abzug foto'), b = el('img'), n = (f.personen || []).length; vorschau(b, f); b.alt = 'Foto ' + (i + 1); k.append(b); k.setAttribute('aria-label', `Foto ${i + 1} groß ansehen`);
       k.onclick = () => FK.ansicht(f, ansichtWahl(false, async () => { await S.fotoWeg(f.id); await geaendert(); }, () => { if (!$('#fund').hidden) zeigFund(); }));
@@ -135,7 +161,7 @@ FK.FASSUNG = '0.9';
   $('#besteDatei').onclick = () => { FK.merkeSeite(letztes && letztes.rueckseite); FK.besteQualitaetStart(); };
   $('#besteDatei').onchange = async e => { const d = e.target.files[0]; FK.ansichtZu(); await FK.besteQualitaetEnde(d); e.target.value = ''; };
   $('#besteDatei').addEventListener('cancel', () => FK.besteQualitaetEnde());
-  const nameSichern = async () => { const n = $('#fundName').value.trim().slice(0, 80); if (n === (fund.name || '')) return; fund.name = n; await S.put('funde', fund); await geaendert(); };
+  const nameSichern = async () => { if (freiText()) await zuPerson({ name: freiText() }); const n = $('#fundName').value.trim().slice(0, 80); if (n === (fund.name || '')) return; fund.name = n; await S.put('funde', fund); await geaendert(); };
   $('#fundName').onchange = nameSichern;
   an('#klaeren', async () => { fund.klaeren = !fund.klaeren; $('#klaeren').setAttribute('aria-pressed', fund.klaeren); await S.put('funde', fund); await geaendert(); });
   an('#fundLoeschen', async () => { if (await frage(`Eintrag ${fund.nr} mit allen Fotos und dem Ton löschen?\nDas lässt sich nicht rückgängig machen.`)) { await S.fundWeg(fund.id); await geaendert(false); await zeigBesuch(); } });
