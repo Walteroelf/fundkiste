@@ -34,9 +34,9 @@
 
   /* Ältere Fassungen kannten nur einen Namen. */
   const meinungen = p => p.meinungen || (p.meinungen = [{ name: p.name || '', sicher: false, geboren: '', wer: '', notiz: '' }]);
-  const wie = p => { const namen = new Set(meinungen(p).map(m => m.name.trim().toLowerCase()).filter(Boolean)); return !namen.size ? 'unbekannt' : namen.size === 1 && meinungen(p).some(m => m.sicher) ? 'sicher' : 'vermutet'; };
+  const wie = p => { if (p.art === 'sache') return meinungen(p)[0].name.trim() ? 'sache' : 'unbekannt'; const namen = new Set(meinungen(p).map(m => m.name.trim().toLowerCase()).filter(Boolean)); return !namen.size ? 'unbekannt' : namen.size === 1 && meinungen(p).some(m => m.sicher) ? 'sicher' : 'vermutet'; };
 
-  let foto, wahl, adresse, offen = -1, z = 1, tx = 0, ty = 0, kette = Promise.resolve(), vorgemerkt = null, bekannt = [], mass = [0, 0], bildNr = 0;
+  let foto, wahl, adresse, offen = -1, setzen = false, z = 1, tx = 0, ty = 0, kette = Promise.resolve(), vorgemerkt = null, bekannt = [], mass = [0, 0], bildNr = 0;
   /* Wartet schon ein Speichern, nimmt es die neueste Eingabe mit. Jedes Speichern schreibt das ganze Foto neu. */
   const sichern = () => { const f = foto, w = wahl; if (vorgemerkt === f) return kette; vorgemerkt = f; kette = kette.then(async () => { vorgemerkt = null; await S.put('fotos', f); await w.geaendert(); }).catch(() => FK.melde('Nicht gespeichert. Ist der Speicher voll?')); return kette; };
   const liste = () => foto.personen || (foto.personen = []);
@@ -53,7 +53,7 @@
     for (const m of document.querySelectorAll('.marker')) m.remove();
     liste().forEach((p, n) => {
       const m = el('div', 'marker'), o = hin(p, foto.drehung || 0), w = wie(p); m.dataset.wie = w; m.dataset.nr = n; m.setAttribute('role', 'button'); m.tabIndex = 0;
-      m.setAttribute('aria-label', `Person ${n + 1}, ${w}`); m.style.left = o.x * 100 + '%'; m.style.top = o.y * 100 + '%'; if (n === offen) m.classList.add('gewaehlt');
+      m.setAttribute('aria-label', `Markierung ${n + 1}, ${w}`); m.style.left = o.x * 100 + '%'; m.style.top = o.y * 100 + '%'; if (n === offen) m.classList.add('gewaehlt');
       m.append(el('span', 'ring'), el('span', 'zahl', w === 'unbekannt' ? `${n + 1} ?` : n + 1)); m.onclick = e => { if (!e.pointerType) oeffne(n); }; $('#flaeche').append(m);
     });
   }
@@ -63,9 +63,11 @@
   function knopf(text, an, f, id) { const k = el('button', 'knopf leise', text); if (id) k.id = id; if (an !== null) k.setAttribute('aria-pressed', an); k.onclick = f; return k; }
   /* Vorschläge: wer in dieser Familie schon markiert ist, aber noch nicht auf diesem Foto. Quelle ist allein wahl.namen(). */
   function vorschlaege(m, x, nimm) {
-    const hier = new Set(liste().flatMap(p => meinungen(p).flatMap(FK.schluessel))), passend = FK.sucheNamen(bekannt, m.name).filter(b => !FK.schluessel(b).some(s => hier.has(s))).slice(0, 6), r = el('div', 'reihe vorschlag');
+    const hier = new Set(liste().filter(p => p.art !== 'sache').flatMap(p => meinungen(p).flatMap(FK.schluessel))), passend = FK.sucheNamen(bekannt, m.name).filter(b => !FK.schluessel(b).some(s => hier.has(s))).slice(0, 6), r = el('div', 'reihe vorschlag');
     r.id = 'kVorschlag' + x; r.hidden = !passend.length; r.append(...passend.map(b => FK.namensKnopf(b, () => nimm(b)))); return r;
   }
+  /* „Anderes“: Haus, Uniform, Inschrift */
+  function sacheBlock(m) { const b = el('div', 'meinung'); b.append(feld('Was ist das?', 'kName', m.name, 80, 'Haus, Uniform', v => { m.name = v; sichern(); marken(); }), feld('Notiz', 'kNotiz', m.notiz, 200, '', v => { m.notiz = v; sichern(); })); return b; }
   function meinungBlock(p, m, n) {
     const x = n ? String(n + 1) : '', b = el('div', 'meinung'), neu = () => { sichern(); marken(); }, tipps = () => vorschlaege(m, x, v => { m.name = v.name; if (v.stamm) m.stamm = v.stamm; else delete m.stamm; /* ein selbst geschriebenes Jahr bleibt */ if (!m.geboren || m.geboren === m.vorgabe) m.geboren = m.vorgabe = v.geboren || ''; neu(); karte(); passe(); }), tippsNeu = () => b.querySelector('.vorschlag').replaceWith(tipps()), stand = el('div', 'reihe');
     if (n) b.append(el('p', 'andere', 'Andere Meinung'));
@@ -79,20 +81,27 @@
     return b;
   }
   function karte() {
-    const k = $('#karte'), p = liste()[offen]; k.hidden = !p; $('#werkzeuge').hidden = !!p; if (!p) { k.replaceChildren(); return; }
-    const fuss = el('div', 'reihe');
-    fuss.append(knopf('Person löschen', null, async () => { if (!await wahl.frage(`Person ${offen + 1} löschen?`)) return; liste().splice(offen, 1); offen = -1; await sichern(); zeig(); }, 'kWeg'), knopf('Zurück zum Foto', null, () => { offen = -1; zeig(); }, 'kZu'));
+    const k = $('#karte'), p = liste()[offen]; k.hidden = !p; $('#werkzeuge').hidden = !!p; $('#mehr').hidden = !!p || setzen; if (p || setzen) $('#mehrBlatt').hidden = true; $('#setzen').hidden = !setzen; $('#markieren').hidden = setzen; $('#markenListe').hidden = setzen; if (!p) { k.replaceChildren(); return; }
+    const fuss = el('div', 'reihe'), sache = p.art === 'sache', art = el('div', 'reihe'), werde = s => () => { if (s) { p.art = 'sache'; for (const m of meinungen(p)) delete m.stamm; } else delete p.art; sichern(); zeig(); };
+    art.append(knopf('Person', !sache, werde(false), 'kPerson'), knopf('Anderes', sache, werde(true), 'kAnderes'));
+    fuss.append(knopf('Löschen', null, async () => { if (!await wahl.frage(`Markierung ${offen + 1} löschen?`)) return; liste().splice(offen, 1); offen = -1; await sichern(); zeig(); }, 'kWeg'), knopf('Zurück zum Foto', null, () => { offen = -1; zeig(); }, 'kZu'));
     const stellen = wahl.hoeren ? wahl.hoeren(p.zeiten || []) : [], anhoeren = el('div', 'reihe'); anhoeren.append(...stellen);
-    k.replaceChildren(el('h2', '', `Person ${offen + 1}`), ...(stellen.length ? [anhoeren] : []), ...meinungen(p).map((m, n) => meinungBlock(p, m, n)), knopf('+ Andere Meinung', null, () => { meinungen(p).push({ name: '', sicher: false, geboren: '', wer: '', notiz: '' }); sichern(); karte(); passe(); }, 'kMeinung'), fuss);
+    k.replaceChildren(el('h2', '', `Markierung ${offen + 1}`), art, ...(stellen.length ? [anhoeren] : []), ...(sache ? [sacheBlock(meinungen(p)[0])] : [...meinungen(p).map((m, n) => meinungBlock(p, m, n)), knopf('+ Andere Meinung', null, () => { meinungen(p).push({ name: '', sicher: false, geboren: '', wer: '', notiz: '' }); sichern(); karte(); passe(); }, 'kMeinung')]), fuss);
     k.scrollTop = 0;
   }
-  const zeig = () => { marken(); karte(); passe(); };
+  function zeigListe() {
+    $('#markenListe').replaceChildren(...liste().map((p, n) => {
+      const k = el('button', 'knopf leise marke1'), m = meinungen(p), w = wie(p), namen = [...new Set(m.map(x => x.name.trim()).filter(Boolean))].join(' oder '), t = el('span', 'text', namen || 'noch ohne Namen');
+      if (w === 'vermutet') t.append(el('small', '', 'vermutet')); k.append(el('span', 'zahl', n + 1), t); k.onclick = () => oeffne(n); return k; }));
+  }
+  const zeig = () => { marken(); zeigListe(); karte(); passe(); };
+  const setzeAn = an => { setzen = an; offen = -1; zeig(); };
   /* Läuft der Ton, wird die Stelle gemerkt: Dann kann man den Namen einfach sagen. */
   const merkeStelle = p => { if (FK.tonLaeuft && FK.tonLaeuft()) { (p.zeiten || (p.zeiten = [])).push(Date.now()); sichern(); } };
   const oeffne = n => { offen = n; merkeStelle(liste()[n]); zeig(); };
   function neuePerson(cx, cy) {
     const r = $('#flaeche').getBoundingClientRect(), x = (cx - r.left) / r.width, y = (cy - r.top) / r.height; if (x < 0 || x > 1 || y < 0 || y > 1) return;
-    if (offen >= 0) { offen = -1; zeig(); return; }
+    setzen = false;
     const o = zurueck({ x, y }, foto.drehung || 0), p = { x: rund(o.x), y: rund(o.y), zeiten: [], meinungen: [{ name: '', sicher: false, geboren: '', wer: '', notiz: '' }] };
     liste().push(p); offen = liste().length - 1; merkeStelle(p); sichern(); zeig();
   }
@@ -114,7 +123,7 @@
   });
   const los = (e, abbruch) => {
     if (!finger.delete(e.pointerId) || finger.size) return;
-    const s = start; start = paar = null; if (abbruch || !s || s.bewegt) return; if (s.marke) oeffne(+s.marke.dataset.nr); else neuePerson(e.clientX, e.clientY);
+    const s = start; start = paar = null; if (abbruch || !s || s.bewegt) return; if (setzen) neuePerson(e.clientX, e.clientY); else if (s.marke) oeffne(+s.marke.dataset.nr); else if (offen >= 0) { offen = -1; zeig(); }
   };
   b.addEventListener('pointerup', e => los(e, false)); b.addEventListener('pointercancel', e => los(e, true));
 
@@ -127,15 +136,16 @@
       i.src = neu; passe(); if (max === 600) marken(); try { await i.decode(); } catch { /* Anzeige folgt über onload */ } if (alt) URL.revokeObjectURL(alt); if (nr === bildNr) passe();
     }
   }
-  /* w: { dabei, aufnahme, namen(), hoeren(zeiten), geaendert(), frage(text), loeschen(), zu() } */
+  /* w: { setzen (gleich markieren), dabei, aufnahme, namen(), hoeren(zeiten), geaendert(), frage(text), loeschen(), zu() } */
   FK.ansicht = async (f, w) => {
-    foto = f; wahl = w; offen = -1; z = 1; tx = ty = 0; finger.clear(); start = paar = null; $('#karte').hidden = true; $('#werkzeuge').hidden = false;
+    foto = f; wahl = w; offen = -1; setzen = !!w.setzen; $('#mehrBlatt').hidden = true; z = 1; tx = ty = 0; finger.clear(); start = paar = null; $('#karte').hidden = true; $('#werkzeuge').hidden = false;
     $('#besteKnopf').hidden = !w.aufnahme; $('#ansichtLage').hidden = !w.aufnahme; FK.zeigSeite($('#seiteKnopf'), f.rueckseite); $('#bildGross').removeAttribute('src'); mass = f.breite ? (f.drehung || 0) % 180 ? [f.hoehe, f.breite] : [f.breite, f.hoehe] : [0, 0]; bekannt = [];
     $('#ansicht').showModal(); zeig(); if (w.namen) w.namen().then(l => { if (foto !== f) return; bekannt = l; if (offen >= 0 && !document.activeElement.closest('#karte')) zeig(); }).catch(() => {}); await bild();
   };
   FK.ansichtZu = () => { if ($('#ansicht').open) $('#ansicht').close(); };
   $('#bildGross').onload = passe; addEventListener('resize', () => { if ($('#ansicht').open) passe(); });
   $('#ansicht').onclose = async () => { bildNr++; await kette; if (adresse) URL.revokeObjectURL(adresse); adresse = null; const w = wahl; if (w && w.zu) w.zu(); };
+  $('#markieren').onclick = () => setzeAn(true); $('#setzenZu').onclick = () => setzeAn(false); $('#mehr').onclick = () => { $('#mehrBlatt').hidden = !$('#mehrBlatt').hidden; passe(); };
   $('#ansichtZu').onclick = FK.ansichtZu;
   $('#drehen').onclick = async () => { foto.drehung = ((foto.drehung || 0) + 90) % 360; z = 1; tx = ty = 0; sichern(); await bild(); };
   $('#seiteKnopf').onclick = () => { foto.rueckseite = !foto.rueckseite; FK.zeigSeite($('#seiteKnopf'), foto.rueckseite); sichern(); };

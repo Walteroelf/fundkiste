@@ -11,9 +11,10 @@ FK.S = (() => {
       for (const s of ['fotos', 'ton']) d.createObjectStore(s, { keyPath: 'id' }).createIndex('fund', 'fund');
     }
     if (alt < 2) d.createObjectStore('klein', { keyPath: 'id' }).createIndex('fund', 'fund');
+    if (alt < 3) d.createObjectStore('ablage', { keyPath: 'id' }); /* ab 1.1: der Stammbaum */
   };
   const auf = () => db ? Promise.resolve(db) : new Promise((res, rej) => {
-    const o = indexedDB.open('fundkiste', 2);
+    const o = indexedDB.open('fundkiste', 3);
     o.onupgradeneeded = e => umbau(o.result, e.oldVersion);
     o.onerror = () => rej(o.error);
     o.onsuccess = () => { db = o.result; db.onclose = db.onversionchange = () => { try { db.close(); } catch {} db = null; }; res(db); };

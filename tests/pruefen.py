@@ -70,7 +70,7 @@ def offline():
 if __name__ == '__main__':
     rot = anzahl = 0
     # Alle Läufe gleichzeitig, jeder mit eigenem Chrome-Profil
-    with concurrent.futures.ThreadPoolExecutor(8) as pool: off = pool.submit(offline); laeufe = list(pool.map(lauf, range(3 * len(GROESSEN)))); f = off.result()
+    with concurrent.futures.ThreadPoolExecutor(5) as pool: off = pool.submit(offline); laeufe = list(pool.map(lauf, range(3 * len(GROESSEN)))); f = off.result()
     anzahl += 1; rot += bool(f); print(('  ROT   ' if f else '  grün  ') + 'Startet ohne Internet' + (f'\n          {f}' if f else ''))
     for i, (name, b, h) in enumerate(GROESSEN):
         print(f'\n{name} ({b} x {h})')

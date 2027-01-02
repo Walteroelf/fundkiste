@@ -55,7 +55,7 @@ label { margin-bottom: -8px; }
 .abzug::after { --e: var(--rand); content: ""; position: absolute; inset: -3px; pointer-events: none; background: linear-gradient(135deg, var(--e) 50%, transparent 50%) 0 0, linear-gradient(225deg, var(--e) 50%, transparent 50%) 100% 0, linear-gradient(45deg, var(--e) 50%, transparent 50%) 0 100%, linear-gradient(315deg, var(--e) 50%, transparent 50%) 100% 100%; background-size: 15px 15px; background-repeat: no-repeat; }
 .fund .abzug { width: 66px; flex: none; } .fund .abzug img { height: 54px; }
 #fundFotos { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 14px; padding: 6px 3px; }
-#fundFotos figure { margin: 0; } #fundFotos .abzug img { height: 170px; object-fit: contain; }
+#fundFotos figure { margin: 0; position: relative; } #fundFotos .abzug img { height: 170px; object-fit: contain; }
 #fundFotos figcaption { font-size: 14px; color: var(--leise); margin: 6px 0; text-align: center; }
 #fundFotos .foto { width: 100%; cursor: pointer; }
 #fundTon { display: flex; flex-direction: column; gap: 8px; } #fundTon audio { width: 100%; height: 48px; }
@@ -96,11 +96,11 @@ dialog .zeile .knopf { width: auto; margin-top: 0; }
 dialog { width: min(420px, calc(100vw - 24px)); max-width: none; padding: 18px; border: 1px solid var(--rand); border-top: 5px solid var(--ziegel); border-radius: 0; background: var(--karte); color: var(--tinte); }
 dialog::backdrop { background: rgb(43 38 32 / .7); }
 #wahl .knopf:first-child { margin-top: 0; }
-.knopf.name { flex-direction: column; gap: 0; } .name small { font-size: 13px; color: var(--leise); }
+.knopf.name { flex-direction: column; gap: 0; } .name small, .marke1 small { font-size: 13px; color: var(--leise); }
 .gewaehlt.name { position: relative; padding-right: 40px; background: var(--gold); } .gewaehlt .x { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 22px; } .gewaehlt.name small { color: var(--tinte); }
 #gehoertListe:empty, #gehoertTipps:empty { display: none; } #baumLaden { margin: 0; }
 #probeListe p { margin: 0 0 8px; padding: 8px 12px; background: var(--karte); border-left: 6px solid var(--gruen); } #probeListe p[data-gut=false] { border-left-color: var(--ziegel); } #probeListe #probeStand { background: var(--gold); border-left-color: var(--rand); }
-#fundTon .hoeren { flex: none; min-height: 48px; padding: 0 14px; font-size: 15px; } .vorschlag .knopf { flex: none; max-width: 100%; }
+#fundTon .hoeren { flex: none; min-height: 48px; padding: 0 14px; font-size: 15px; } .reihe.vorschlag { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 dialog p { margin: 0 0 14px; white-space: pre-line; } dialog .knopf { width: 100%; margin-top: 10px; }
 /* Große Ansicht: Bild oben, Knöpfe oder Karte unten; quer liegt das Bild links */
 #ansicht[open] { position: fixed; inset: 0; width: 100%; height: 100%; max-height: none; margin: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); border: 0; display: flex; flex-direction: column; background: var(--papier); }
@@ -120,7 +120,16 @@ dialog p { margin: 0 0 14px; white-space: pre-line; } dialog .knopf { width: 100
 .meinung { display: flex; flex-direction: column; gap: 8px; } .andere { margin: 6px 0 0; border-top: 1px solid var(--kante); padding-top: 8px; }
 .reihe { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .reihe .knopf { flex: 1; min-width: 72px; }
 dialog .reihe .knopf, #karte .knopf, #werkzeuge .knopf { min-height: 48px; margin: 0; padding: 0 8px; width: auto; font-size: 15px; }
-#werkzeuge { display: flex; flex-direction: column; gap: 8px; } #werkzeuge p { margin: 0; text-align: center; }
+#werkzeuge { display: flex; flex-direction: column; gap: 8px; min-height: 0; } #werkzeuge > * { flex: none; } #werkzeuge p { margin: 0; text-align: center; }
+#werkzeuge #markieren { min-height: 58px; font-size: 20px; } #mehrBlatt, #setzen { display: flex; flex-direction: column; gap: 8px; } #setzen { padding: 10px; background: var(--gold); }
+#werkzeuge #markenListe { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; } #werkzeuge .marke1 { flex: none; justify-content: flex-start; text-align: left; padding: 4px 10px; font-size: 16px; }
+.marke1 .zahl { min-width: 28px; padding: 2px 4px; text-align: center; border: 1px solid var(--tinte); } .marke1 small { display: block; }
+#ansichtKopf #mehr { min-width: 56px; margin-right: 0; } #mehr:not([hidden]) + #ansichtZu { margin-left: 0 !important; }
+.marker[data-wie=sache] .ring { border-radius: 2px; }
+.plus { position: absolute; right: -4px; top: 128px; width: 50px; height: 50px; border: 2px solid var(--creme); border-radius: 50%; background: var(--ziegel); color: #FFF6E6; font-size: 28px; line-height: 1; padding: 0; }
+.kasten { font-size: 26px; } #fragenListe .fund { border-top-color: var(--gruen); min-height: 64px; } #fragenListe .fund[aria-pressed=true] { background: var(--leinen); }
+#zahnrad { margin-left: auto; min-width: 48px; }
+textarea { width: 100%; margin-top: 10px; padding: 10px 12px; font-family: var(--hand); font-size: 22px; color: inherit; border: 1px solid var(--rand); border-radius: 0; background: #FFFDF6; resize: none; }
 #ansichtLage { font-size: 15px; }
 @media (orientation: landscape) {
   #ansicht[open] { flex-direction: row; }

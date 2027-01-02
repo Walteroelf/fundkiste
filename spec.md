@@ -1,4 +1,15 @@
-# Fundkiste – Spec (Fassung 1.0, 31.12.2026)
+# Fundkiste – Spec (Fassung 1.1, 2.1.2027)
+
+**Neu in 1.1 (Wunsch vom 2.1.2027)** – geht allem Älteren unten vor. Regel: **Jede Seite hat einen großen Knopf für das Wichtigste, Seltenes liegt dahinter.**
+- **Stammbaum nur noch in den Einstellungen der Startseite**, nirgends sonst. Eine Datei enthält alle Familien. Nach dem Einlesen stehen die Familien fertig auf der Startseite („vorbereitet, noch leer“), mit ihren Fragen. Noch einmal einlesen legt nichts doppelt an. Den Stammbaum entfernen lässt Familien, Einträge und Fragen stehen.
+- Namen werden aus allen Familien vorgeschlagen, die eigenen zuerst. So geht auch eine selbst angelegte Familie für einen Zweig.
+- Eine vorbereitete Familie bekommt ihr Datum mit dem ersten Eintrag. Leere Familien mahnen nicht ans Senden.
+- **Familienseite:** großes „+ Neuer Eintrag“, darunter die Einträge, darunter die Fragen. Hinter dem Zahnrad: „Wer ist dabei?“ und „Senden oder in iCloud speichern“.
+- **Frage aufschreiben** ist eine Wahl bei „Neuer Eintrag“. Antippen hakt ab, Wischen und „Löschen“ entfernt (wie bei Einträgen). Mehr als drei: nur die ersten drei offenen und „Alle Fragen zeigen“.
+- **Foto:** großer Knopf „+ Markieren“, dann „Tippe auf die Stelle“. Nur so entsteht eine Markierung, nie durch einen bloßen Tipp aufs Foto. Auch dicht neben einer vorhandenen Markierung.
+- Eine Markierung ist eine **Person** oder **Anderes** (Haus, Uniform, Inschrift: „Was ist das?“ und Notiz, eckig gezeichnet). Gemeinsame Nummern.
+- Unter dem Foto stehen alle Markierungen als Liste, Antippen öffnet die Karte. Drehen, Rückseite, Löschen und „Schärfer neu aufnehmen“ liegen hinter „…“.
+- Beim Eintrag hat jedes kleine Foto ein Plus, das direkt zum Markieren führt.
 
 **Neu in 1.0 (Wunsch vom 31.12.2026)** – geht allem Älteren unten vor.
 - **Stammbaum einlesen:** Knopf auf der Familienseite. Die Datei (JSON, am Mac erzeugt) enthält nur diese Familie: Personen mit Nummer, Name, Geburtsjahr, Zusatz („Vater von …“), anderen Namen (Ehename, Rufname) und dazu Fragen. Danach steht dort nur noch „Stammbaum: …“, Antippen entfernt ihn nach Nachfrage. Markierungen und Fragen bleiben.

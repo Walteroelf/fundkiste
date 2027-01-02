@@ -18,6 +18,7 @@ Alte Fotos, Briefe, Urkunden und Gegenstände bei einem Besuch aufnehmen und dab
 Reines HTML und JavaScript ohne fremde Bibliotheken. Tests: `python3 tests/pruefen.py` (braucht Chrome). Regeln: `spec.md`. Schriften kommen aus dem iPhone, nichts wird nachgeladen.
 
 ## Änderungen
+- **1.1** (2.1.2027): Aufgeräumt. Familienseite mit großem Plus, Senden hinter dem Zahnrad, Fragen als eigener Eintrag. Am Foto ein Knopf „+ Markieren“ für Personen und Anderes, dazu eine Liste. Stammbaum nur noch in den Einstellungen, eine Datei legt alle Familien an.
 - **1.0** (31.12.2026): Stammbaum einer Familie einlesen (Datei vom Mac). Namen auf Fotos daraus wählen, „Gehört zu“ für Briefe und Gegenstände, Fragen kommen mit.
 - **0.9** (31.12.2026): Nach dem Foto geht es schneller weiter. Gemerkte Stellen und Personen antippen und anhören. Bekannte Namen werden vorgeschlagen. „Alles prüfen“ in den Einstellungen und Hinweis bei wenig Platz.
 - **0.8** (31.12.2026): Querformat. Foto antippen: Zoom, Drehen, Personen mit Karte (Vermutung, Geburtsjahr, andere Meinung). Weniger Knöpfe: Art des Funds und „Familie löschen“ entfallen, „Objektiv“ liegt in den Einstellungen, „Beste Qualität“ heißt „Schärfer neu aufnehmen“.

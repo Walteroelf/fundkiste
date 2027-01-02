@@ -30,6 +30,10 @@
 
 <main id="einstellungen" class="seite" hidden>
   <header><button class="knopf leise" id="einstellungenZu">Zurück</button><h1>Einstellungen</h1></header>
+  <label class="knopf" id="baumLaden" for="baumDatei">Stammbaum einlesen</label>
+  <input type="file" id="baumDatei" class="versteckt" accept=".json,application/json" tabindex="-1" aria-hidden="true">
+  <button id="baumDa" class="knopf leise" hidden></button>
+  <p class="klein">Legt die vorbereiteten Familien an und schlägt ihre Namen vor.</p>
   <button id="mikrofon" class="knopf leise" aria-pressed="false">Mikrofon: normal</button>
   <p class="klein">„Verstärkt“ ist viel lauter und für Gespräche am Tisch gedacht.</p>
   <button id="objektiv" class="knopf leise">Objektiv: automatisch</button>
@@ -50,20 +54,19 @@
 </main>
 
 <main id="besuch" class="seite" hidden>
-  <header><button class="knopf leise" id="besuchZurueck">Zurück</button><h1 id="besuchTitel"></h1></header>
-  <label for="dabei">Wer ist dabei?</label>
-  <input type="text" id="dabei" maxlength="200" autocomplete="off">
-  <label class="knopf leise" id="baumLaden" for="baumDatei">Stammbaum einlesen</label>
-  <input type="file" id="baumDatei" class="versteckt" accept=".json,application/json" tabindex="-1" aria-hidden="true">
-  <button id="baumDa" class="knopf leise" hidden></button>
-  <label for="frageNeu">Fragen an die Familie</label>
+  <header><button class="knopf leise" id="besuchZurueck">Zurück</button><h1 id="besuchTitel"></h1><button class="knopf leise" id="zahnrad" aria-label="Senden und mehr"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2M16.9 16.9l2.2 2.2M4.9 19.1l2.2-2.2M16.9 7.1l2.2-2.2"/></svg></button></header>
+  <button id="neuerEintrag" class="knopf gruen gross">+ Neuer Eintrag</button>
+  <div id="fundListe" class="liste"></div>
   <div id="fragenListe" class="liste"></div>
   <button id="alleFragen" class="knopf leise" hidden></button>
-  <input type="text" id="frageNeu" maxlength="160" autocomplete="off" placeholder="Neue Frage">
-  <button id="frageDazu" class="knopf leise">Frage dazuschreiben</button>
-  <button id="neuerEintrag" class="knopf gross">Neuer Eintrag</button>
-  <div id="fundListe" class="liste"></div>
-  <div id="besuchFuss"><button id="senden" class="knopf gruen">Senden oder in iCloud speichern</button></div>
+</main>
+
+<main id="familie" class="seite" hidden>
+  <header><button class="knopf leise" id="familieZurueck">Zurück</button><h1 id="familieTitel" class="hand"></h1></header>
+  <button id="senden" class="knopf gross">Senden oder in iCloud speichern</button>
+  <label for="dabei">Wer ist dabei? (muss nicht sein)</label>
+  <input type="text" id="dabei" maxlength="200" autocomplete="off" placeholder="Zum Beispiel: Anna, Bernd">
+  <p class="klein">Dann kannst du bei einer Person antippen, wer etwas gesagt hat.</p>
 </main>
 
 <main id="aufnahme" hidden>
@@ -105,19 +108,23 @@
   <p class="hinweis">Ob ein Paket ankommt, kann die App nicht sehen. Schau am Mac nach und tippe erst dann „Auf dem Mac angekommen“ an. Lösche die Familie hier erst danach.</p>
 </main>
 
-<dialog id="wahl" aria-label="Neuer Eintrag"><p id="platz" class="hinweis" role="status" hidden></p><button id="nurFotos" class="knopf gross"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto</button><button id="neuerFund" class="knopf gross"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto mit Tonaufnahme</button><button id="nurErzaehlen" class="knopf gross"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Nur erzählen</button><button id="wahlZu" class="knopf leise">Abbrechen</button></dialog>
+<dialog id="wahl" aria-label="Neuer Eintrag"><p id="platz" class="hinweis" role="status" hidden></p><button id="nurFotos" class="knopf gross"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto</button><button id="neuerFund" class="knopf gross"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto mit Tonaufnahme</button><button id="nurErzaehlen" class="knopf gross"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Nur erzählen</button><button id="neueFrage" class="knopf gross"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg>Frage aufschreiben</button><button id="wahlZu" class="knopf leise">Abbrechen</button></dialog>
 <dialog id="ansicht" aria-label="Foto">
-  <div id="buehne"><div id="flaeche"><img id="bildGross" alt="Foto, antippen um eine Person zu markieren" draggable="false"></div></div>
+  <div id="buehne"><div id="flaeche"><img id="bildGross" alt="Foto" draggable="false"></div></div>
   <div id="seitenteil">
-    <div id="ansichtKopf"><span id="ansichtLage"></span><button id="ansichtZu" class="knopf">Fertig</button></div>
+    <div id="ansichtKopf"><span id="ansichtLage"></span><button id="mehr" class="knopf leise" aria-label="Drehen, Rückseite, Löschen">…</button><button id="ansichtZu" class="knopf">Fertig</button></div>
     <div id="karte" hidden></div>
-    <div id="werkzeuge"><p class="klein">Gesicht antippen. Mit zwei Fingern vergrößern.</p>
-      <div class="reihe"><button id="drehen" class="knopf leise">Drehen</button><button id="seiteKnopf" class="knopf leise" aria-pressed="false">Vorderseite</button><button id="ansichtWeg" class="knopf leise">Foto löschen</button></div>
+    <div id="werkzeuge">
+      <div id="mehrBlatt" hidden><div class="reihe"><button id="drehen" class="knopf leise">Drehen</button><button id="seiteKnopf" class="knopf leise" aria-pressed="false">Vorderseite</button><button id="ansichtWeg" class="knopf leise">Foto löschen</button></div>
       <label class="knopf leise" id="besteKnopf" for="besteDatei">Schärfer neu aufnehmen</label></div>
+      <div id="setzen" hidden><p>Tippe im Foto auf die Stelle. Mit zwei Fingern vergrößern.</p><button id="setzenZu" class="knopf leise">Abbrechen</button></div>
+      <button id="markieren" class="knopf gruen gross">+ Markieren</button>
+      <div id="markenListe"></div></div>
   </div>
   <input type="file" id="besteDatei" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
 </dialog>
 <dialog id="fragen"><p>Fragen: antippen, wenn beantwortet.</p><div id="fragenBlatt" class="liste"></div><button id="fragenZu" class="knopf">Zurück zur Aufnahme</button></dialog>
+<dialog id="frageBlatt"><label for="frageNeu">Was möchtest du fragen?</label><textarea id="frageNeu" maxlength="160" rows="3"></textarea><button id="frageDazu" class="knopf">Aufschreiben</button><button id="frageZu" class="knopf leise">Abbrechen</button></dialog>
 <dialog id="frage"><p id="frageText"></p><button id="frageNein" class="knopf">Nein, behalten</button><button id="frageJa" class="knopf orange">Ja, löschen</button></dialog>
 
 <script src="js/speicher.js"></script>
